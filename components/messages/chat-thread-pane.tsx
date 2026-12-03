@@ -1,9 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useTheme } from "next-themes";
+import { createPortal } from "react-dom";
 import { Theme as EmojiTheme, type EmojiClickData } from "emoji-picker-react";
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -18,6 +19,7 @@ import {
   BellOff,
   Download,
   FileText,
+  Info,
   MoreVertical,
   Paperclip,
   Phone,
@@ -45,7 +47,7 @@ import type {
 const EmojiPicker = dynamic(() => import("emoji-picker-react"), {
   ssr: false,
   loading: () => (
-    <div className="w-[300px] h-[360px] rounded-xl border border-border bg-card flex items-center justify-center text-xs text-muted-foreground shadow-lg">
+    <div className="w-full h-full rounded-xl border border-border bg-card flex items-center justify-center text-xs text-muted-foreground shadow-lg">
       Loading emojis...
     </div>
   ),
@@ -60,6 +62,7 @@ function formatAttachmentSize(bytes: number): string {
 export function ChatThreadHeader({
   conversation,
   onBackToList,
+  onOpenContactInfo,
   onAudioCall,
   onVideoCall,
   onToggleSearch,
@@ -79,23 +82,20 @@ export function ChatThreadHeader({
         setMenuOpen(false);
       }
     };
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const handleKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") setMenuOpen(false);
     };
     document.addEventListener("mousedown", handleClickOutside);
-    window.addEventListener("keydown", handleKeyDown as unknown as EventListener);
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
-      window.removeEventListener(
-        "keydown",
-        handleKeyDown as unknown as EventListener
-      );
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [menuOpen]);
 
   return (
-    <header className="px-4 sm:px-6 py-3.5 border-b border-border bg-card flex items-center justify-between gap-3 shrink-0">
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="px-3 sm:px-6 py-3 sm:py-3.5 border-b border-border bg-card flex items-center justify-between gap-2 sm:gap-3 shrink-0">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
         {onBackToList && (
           <button
             type="button"
@@ -107,65 +107,76 @@ export function ChatThreadHeader({
           </button>
         )}
 
-        <ConversationAvatar
-          name={conversation.participantName}
-          initials={conversation.avatarInitials}
-          variant={conversation.avatarVariant}
-          avatarUrl={conversation.avatarUrl}
-          size="md"
-        />
+        <button
+          type="button"
+          onClick={onOpenContactInfo}
+          disabled={!onOpenContactInfo}
+          className={cn(
+            "flex items-center gap-2.5 sm:gap-3 min-w-0 text-left",
+            onOpenContactInfo ? "cursor-pointer" : "cursor-default"
+          )}
+        >
+          <ConversationAvatar
+            name={conversation.participantName}
+            initials={conversation.avatarInitials}
+            variant={conversation.avatarVariant}
+            avatarUrl={conversation.avatarUrl}
+            isOnline={conversation.isOnline}
+            size="md"
+          />
 
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            <h2 className="text-sm sm:text-base font-bold text-foreground truncate leading-tight">
-              {conversation.participantName}
-            </h2>
-            {conversation.participantVerified && (
-              <BadgeCheck className="size-3.5 text-info shrink-0" />
-            )}
-            {conversation.isMuted && (
-              <BellOff
-                className="size-3.5 text-muted-foreground shrink-0"
-                aria-label="Notifications muted"
-              />
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5 text-xs mt-0.5">
-            <span className="text-muted-foreground truncate">
-              {conversation.participantRole}
-            </span>
-            {conversation.participantHandle && (
-              <>
-                <span className="text-muted-foreground">•</span>
-                <span className="text-[11px] font-medium text-muted-foreground">
-                  {conversation.participantHandle}
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-foreground truncate leading-tight">
+                {conversation.participantName}
+              </h2>
+              {conversation.participantVerified && (
+                <BadgeCheck className="hidden sm:inline-block size-3.5 text-info shrink-0" />
+              )}
+              {conversation.isMuted && (
+                <BellOff
+                  className="size-3.5 text-muted-foreground shrink-0"
+                  aria-label="Notifications muted"
+                />
+              )}
+            </div>
+            <div className="hidden sm:flex flex-wrap items-center gap-1.5 text-xs mt-0.5">
+              <span className="text-muted-foreground truncate">
+                {conversation.participantRole}
+              </span>
+              {conversation.participantHandle && (
+                <>
+                  <span className="text-muted-foreground">•</span>
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    {conversation.participantHandle}
+                  </span>
+                </>
+              )}
+              <span className="text-muted-foreground">•</span>
+              {conversation.isOnline ? (
+                <span className="inline-flex items-center gap-1 font-semibold text-success">
+                  <span className="size-1.5 rounded-full bg-success" />
+                  Online
                 </span>
-              </>
-            )}
-            <span className="text-muted-foreground">•</span>
-            {conversation.isOnline ? (
-              <span className="inline-flex items-center gap-1 font-semibold text-success">
-                <span className="size-1.5 rounded-full bg-success" />
-                Online
-              </span>
-            ) : (
-              <span className="text-muted-foreground font-medium">Offline</span>
-            )}
-            {conversation.contextTag && (
-              <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-secondary text-[10px] font-semibold text-foreground">
-                {conversation.contextTag}
-              </span>
-            )}
+              ) : (
+                <span className="text-muted-foreground font-medium">Offline</span>
+              )}
+              {conversation.contextTag && (
+                <span className="inline-flex px-2 py-0.5 rounded-full bg-secondary text-[10px] font-semibold text-foreground">
+                  {conversation.contextTag}
+                </span>
+              )}
+            </div>
           </div>
-        </div>
+        </button>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <button
           type="button"
           onClick={onAudioCall}
           aria-label="Audio call"
-          className="size-9 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary/70 flex items-center justify-center transition-colors cursor-pointer"
+          className="size-8 sm:size-9 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary/70 flex items-center justify-center transition-colors cursor-pointer"
         >
           <Phone className="size-4" />
         </button>
@@ -174,7 +185,7 @@ export function ChatThreadHeader({
           type="button"
           onClick={onVideoCall}
           aria-label="Video call"
-          className="size-9 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary/70 flex items-center justify-center transition-colors cursor-pointer"
+          className="size-8 sm:size-9 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary/70 flex items-center justify-center transition-colors cursor-pointer"
         >
           <Video className="size-4" />
         </button>
@@ -186,7 +197,7 @@ export function ChatThreadHeader({
             aria-label="Conversation options"
             aria-expanded={menuOpen}
             aria-haspopup="menu"
-            className="size-9 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary/70 flex items-center justify-center transition-colors cursor-pointer"
+            className="size-8 sm:size-9 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary/70 flex items-center justify-center transition-colors cursor-pointer"
           >
             <MoreVertical className="size-4" />
           </button>
@@ -196,6 +207,21 @@ export function ChatThreadHeader({
               role="menu"
               className="absolute right-0 mt-2 w-52 rounded-xl border border-border bg-popover text-popover-foreground shadow-lg py-1.5 z-40 animate-in fade-in zoom-in-95 duration-100"
             >
+              {onOpenContactInfo && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenContactInfo();
+                  }}
+                  className="w-full px-3.5 py-2 text-left text-xs font-medium flex items-center gap-2.5 hover:bg-secondary transition-colors cursor-pointer"
+                >
+                  <Info className="size-3.5 text-muted-foreground" />
+                  <span>Contact Info</span>
+                </button>
+              )}
+
               {onViewProfile && (
                 <button
                   type="button"
@@ -441,13 +467,63 @@ export function ChatComposer({
   isBlocked = false,
   onUnblock,
 }: ChatComposerProps) {
-  const { resolvedTheme } = useTheme();
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [emojiLayout, setEmojiLayout] = useState<{
+    left: number;
+    bottom: number;
+    width: number;
+    height: number;
+  }>({ left: 12, bottom: 80, width: 300, height: 350 });
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const emojiContainerRef = useRef<HTMLDivElement>(null);
+  const emojiButtonRef = useRef<HTMLButtonElement>(null);
+  const emojiPopoverRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    const sync = () => setIsDarkMode(root.classList.contains("dark"));
+    sync();
+
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
+
+  const updateEmojiLayout = useCallback(() => {
+    if (typeof window === "undefined" || !emojiButtonRef.current) return;
+    const edgePadding = 12;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const rect = emojiButtonRef.current.getBoundingClientRect();
+
+    const width = Math.min(340, Math.max(240, vw - edgePadding * 2));
+    const spaceAbove = rect.top - edgePadding - 8;
+    const spaceBelow = vh - rect.bottom - edgePadding - 8;
+
+    if (spaceAbove >= 240 || spaceAbove >= spaceBelow) {
+      const height = Math.min(380, Math.max(220, spaceAbove));
+      const idealLeft = rect.right - width;
+      const left = Math.max(
+        edgePadding,
+        Math.min(idealLeft, vw - width - edgePadding)
+      );
+      const bottom = Math.max(edgePadding, vh - rect.top + 8);
+      setEmojiLayout({ left, bottom, width, height });
+    } else {
+      const height = Math.min(380, Math.max(220, spaceBelow));
+      const idealLeft = rect.right - width;
+      const left = Math.max(
+        edgePadding,
+        Math.min(idealLeft, vw - width - edgePadding)
+      );
+      const bottom = Math.max(edgePadding, vh - (rect.bottom + 8 + height));
+      setEmojiLayout({ left, bottom, width, height });
+    }
+  }, []);
 
   useEffect(() => {
     if (focusTrigger > 0) {
@@ -458,25 +534,32 @@ export function ChatComposer({
   useEffect(() => {
     if (!emojiOpen) return;
 
+    updateEmojiLayout();
+
     const handleClickOutside = (e: MouseEvent) => {
-      if (
-        emojiContainerRef.current &&
-        !emojiContainerRef.current.contains(e.target as Node)
-      ) {
+      const target = e.target as Node;
+      const insideButton = emojiButtonRef.current?.contains(target);
+      const insidePopover = emojiPopoverRef.current?.contains(target);
+      if (!insideButton && !insidePopover) {
         setEmojiOpen(false);
       }
     };
     const handleEsc = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") setEmojiOpen(false);
     };
+    const handleReposition = () => updateEmojiLayout();
 
     document.addEventListener("mousedown", handleClickOutside);
     window.addEventListener("keydown", handleEsc);
+    window.addEventListener("resize", handleReposition);
+    window.addEventListener("scroll", handleReposition, true);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
       window.removeEventListener("keydown", handleEsc);
+      window.removeEventListener("resize", handleReposition);
+      window.removeEventListener("scroll", handleReposition, true);
     };
-  }, [emojiOpen]);
+  }, [emojiOpen, updateEmojiLayout]);
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const fileList = e.target.files;
@@ -647,8 +730,9 @@ export function ChatComposer({
           className="flex-1 bg-transparent text-xs sm:text-sm text-foreground placeholder:text-muted-foreground outline-none resize-none py-1.5 max-h-28"
         />
 
-        <div className="relative shrink-0" ref={emojiContainerRef}>
+        <div className="relative shrink-0">
           <button
+            ref={emojiButtonRef}
             type="button"
             onClick={() => setEmojiOpen((prev) => !prev)}
             aria-label="Insert emoji"
@@ -663,19 +747,30 @@ export function ChatComposer({
             <Smile className="size-4" />
           </button>
 
-          {emojiOpen && (
-            <div className="absolute bottom-full right-0 mb-3 z-40 shadow-2xl rounded-xl overflow-hidden border border-border">
-              <EmojiPicker
-                onEmojiClick={handleEmojiSelect}
-                theme={
-                  resolvedTheme === "dark" ? EmojiTheme.DARK : EmojiTheme.LIGHT
-                }
-                lazyLoadEmojis
-                width={310}
-                height={380}
-              />
-            </div>
-          )}
+          {emojiOpen &&
+            typeof document !== "undefined" &&
+            createPortal(
+              <div
+                ref={emojiPopoverRef}
+                style={{
+                  position: "fixed",
+                  left: `${emojiLayout.left}px`,
+                  bottom: `${emojiLayout.bottom}px`,
+                  width: `${emojiLayout.width}px`,
+                  height: `${emojiLayout.height}px`,
+                }}
+                className="z-50 shadow-2xl rounded-xl overflow-hidden border border-border bg-card"
+              >
+                <EmojiPicker
+                  onEmojiClick={handleEmojiSelect}
+                  theme={isDarkMode ? EmojiTheme.DARK : EmojiTheme.LIGHT}
+                  lazyLoadEmojis
+                  width={emojiLayout.width}
+                  height={emojiLayout.height}
+                />
+              </div>,
+              document.body
+            )}
         </div>
 
         <button
@@ -722,6 +817,7 @@ export function ChatThreadPane({
   onDraftChange,
   composerFocusTrigger = 0,
   onBackToList,
+  onOpenContactInfo,
   onSendMessage,
   onRequestQuote,
   onScheduleVisit,
@@ -778,6 +874,7 @@ export function ChatThreadPane({
       <ChatThreadHeader
         conversation={conversation}
         onBackToList={onBackToList}
+        onOpenContactInfo={onOpenContactInfo}
         onAudioCall={onAudioCall}
         onVideoCall={onVideoCall}
         onToggleSearch={() => setSearchOpen((prev) => !prev)}

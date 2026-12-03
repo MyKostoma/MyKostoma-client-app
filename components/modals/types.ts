@@ -377,5 +377,16 @@ export interface ChatCallModalProps {
   onClose: () => void;
 }
 
+export interface ChatContactInfoModalProps {
+  isOpen: boolean;
+  conversation: ConversationItem | null;
+  onClose: () => void;
+  onViewProfile?: () => void;
+  onAudioCall?: () => void;
+  onVideoCall?: () => void;
+  onToggleMute?: () => void;
+  onToggleBlock?: () => void;
+}
+
 
 

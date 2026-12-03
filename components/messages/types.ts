@@ -46,6 +46,7 @@ export interface MessagesNoSelectionProps {
 export interface ChatThreadHeaderProps {
   conversation: ConversationItem;
   onBackToList?: () => void;
+  onOpenContactInfo?: () => void;
   onAudioCall?: () => void;
   onVideoCall?: () => void;
   onToggleSearch?: () => void;
@@ -83,6 +84,7 @@ export interface ChatThreadPaneProps {
   onDraftChange: (text: string) => void;
   composerFocusTrigger?: number;
   onBackToList?: () => void;
+  onOpenContactInfo?: () => void;
   onSendMessage: (text: string, attachments?: ChatAttachment[]) => void;
   onRequestQuote: () => void;
   onScheduleVisit: () => void;
