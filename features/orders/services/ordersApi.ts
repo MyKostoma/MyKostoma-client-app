@@ -38,6 +38,10 @@ import {
   useSubmitProfessionalOrderDisputeMutation,
   useSubmitProfessionalOrderReviewMutation,
 } from "@/store/slices/ordersSlice";
+import { openOrCreateConversationLocal } from "@/store/slices/messagesSlice";
+import { createDisputeCaseLocal } from "@/store/slices/disputesSlice";
+import { selectCurrentUser } from "@/store/slices/authSlice";
+import type { ReceiptDocumentData } from "@/lib/receipt-export";
 import {
   DEFAULT_CONSUMER_ORDERS,
   DEFAULT_PROFESSIONAL_ORDERS,
@@ -48,19 +52,24 @@ import type {
   OrderDetailViewMode,
   OrderReviewFormValues,
   OrderTabFilter,
+  OrdersFiltersState,
   ProfessionalOrderDisputeFormValues,
   ProfessionalOrderItem,
   ProfessionalOrderReviewFormValues,
   ProfessionalOrderTabFilter,
 } from "../types";
 import {
+  DEFAULT_ORDER_FILTERS,
   INITIAL_ORDER_REVIEW_VALUES,
   INITIAL_PRO_ORDER_DISPUTE_VALUES,
   INITIAL_PRO_ORDER_REVIEW_VALUES,
+  buildReceiptFromOrder,
+  countActiveOrderFilters,
   filterOrdersList,
   filterProfessionalOrders,
   findOrderById,
   findProfessionalOrderById,
+  parseOrderAmount,
   resolveNextEscrowMilestone,
 } from "./ordersHelpers";
 
@@ -78,20 +87,34 @@ export function useOrdersListService(initialOrders?: ConsumerOrderItem[]) {
   );
 
   const [depositOrderFundsMutation] = useDepositOrderFundsMutation();
-  const [releaseOrderMilestoneMutation] = useReleaseOrderMilestoneMutation();
   const [cancelOrderMutation] = useCancelOrderMutation();
 
   const orders =
     initialOrders ?? apiOrders ?? storeOrders ?? DEFAULT_CONSUMER_ORDERS;
 
-  const [releasingOrder, setReleasingOrder] =
-    useState<ConsumerOrderItem | null>(null);
   const [cancellingOrder, setCancellingOrder] =
     useState<ConsumerOrderItem | null>(null);
+  const [receiptData, setReceiptData] = useState<ReceiptDocumentData | null>(
+    null
+  );
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [filters, setFilters] = useState<OrdersFiltersState>(
+    DEFAULT_ORDER_FILTERS
+  );
+
+  const serviceAreaOptions = useMemo(
+    () => Array.from(new Set(orders.map((o) => o.serviceArea))),
+    [orders]
+  );
+
+  const activeFiltersCount = useMemo(
+    () => countActiveOrderFilters(filters),
+    [filters]
+  );
 
   const filteredOrders = useMemo(
-    () => filterOrdersList(orders, activeTab, searchQuery),
-    [orders, activeTab, searchQuery]
+    () => filterOrdersList(orders, activeTab, searchQuery, filters),
+    [orders, activeTab, searchQuery, filters]
   );
 
   const setActiveTab = (tab: OrderTabFilter) => {
@@ -107,7 +130,16 @@ export function useOrdersListService(initialOrders?: ConsumerOrderItem[]) {
   };
 
   const handleMessagePro = (order: ConsumerOrderItem) => {
-    toast.info(`Opening chat with ${order.providerName}...`);
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: order.providerId,
+        participantName: order.providerName,
+        participantRole: `${order.serviceArea} Professional`,
+        participantVerified: order.providerVerified,
+        avatarUrl: order.providerAvatar,
+        contextTag: `Order #${order.code}`,
+      })
+    );
     router.push("/messages");
   };
 
@@ -122,19 +154,8 @@ export function useOrdersListService(initialOrders?: ConsumerOrderItem[]) {
     );
   };
 
-  const handleConfirmReleaseMilestone = async () => {
-    if (!releasingOrder) return;
-    try {
-      await releaseOrderMilestoneMutation({ id: releasingOrder.id }).unwrap();
-    } catch {
-      dispatch(confirmOrderCompletionLocal(releasingOrder.id));
-    }
-    toast.success(
-      `Milestone funds released to ${releasingOrder.providerName}!`
-    );
-    const targetId = releasingOrder.id;
-    setReleasingOrder(null);
-    router.push(`/orders/${encodeURIComponent(targetId)}/completion`);
+  const handleConfirmMilestone = (order: ConsumerOrderItem) => {
+    router.push(`/orders/${encodeURIComponent(order.id)}/completion`);
   };
 
   const handleConfirmCancelOrder = async (reason: string) => {
@@ -152,37 +173,64 @@ export function useOrdersListService(initialOrders?: ConsumerOrderItem[]) {
   };
 
   const handleDownloadReceipt = (order: ConsumerOrderItem) => {
-    toast.success(`Downloading receipt for Order #${order.code}...`);
+    setReceiptData(buildReceiptFromOrder(order));
+  };
+
+  const handleCloseReceipt = () => {
+    setReceiptData(null);
   };
 
   const handleReorderService = (order: ConsumerOrderItem) => {
-    toast.info(`Starting a new request with ${order.providerName}...`);
-    router.push("/requests/new");
+    router.push(
+      `/requests/new?reorderOrderId=${encodeURIComponent(order.id)}`
+    );
   };
 
   const handleToggleFilters = () => {
-    toast.info("Order filter options coming soon.");
+    setIsFilterOpen((prev) => !prev);
+  };
+
+  const handleResetFilters = () => {
+    setFilters(DEFAULT_ORDER_FILTERS);
   };
 
   const handleContactSupport = () => {
-    toast.info("Connecting you with MyKostoma Resolution Center...");
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: "mykostoma-support",
+        participantHandle: "@mykostoma_support",
+        participantName: "MyKostoma Support",
+        participantRole: "Escrow & Customer Care",
+        participantVerified: true,
+        contextTag: "Orders Support",
+      })
+    );
+    router.push("/messages");
   };
 
   return {
+    ordersCount: orders.length,
     activeTab,
     setActiveTab,
     searchQuery,
     setSearchQuery,
+    filters,
+    setFilters,
+    serviceAreaOptions,
+    activeFiltersCount,
+    isFilterOpen,
+    setIsFilterOpen,
+    handleResetFilters,
     filteredOrders,
     isFetching,
-    releasingOrder,
-    setReleasingOrder,
     cancellingOrder,
     setCancellingOrder,
+    receiptData,
+    handleCloseReceipt,
     handleViewDetails,
     handleMessagePro,
     handleDepositFunds,
-    handleConfirmReleaseMilestone,
+    handleConfirmMilestone,
     handleConfirmCancelOrder,
     handleDownloadReceipt,
     handleReorderService,
@@ -205,6 +253,9 @@ export function useOrderDetailService(
   const [activeMode, setActiveMode] =
     useState<OrderDetailViewMode>(initialMode);
   const [releaseModalOpen, setReleaseModalOpen] = useState(false);
+  const [receiptData, setReceiptData] = useState<ReceiptDocumentData | null>(
+    null
+  );
 
   const order = useMemo<ConsumerOrderItem>(() => {
     return (
@@ -240,7 +291,16 @@ export function useOrderDetailService(
   };
 
   const handleMessagePro = () => {
-    toast.info(`Opening chat with ${order.providerName}...`);
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: order.providerId,
+        participantName: order.providerName,
+        participantRole: `${order.serviceArea} Professional`,
+        participantVerified: order.providerVerified,
+        avatarUrl: order.providerAvatar,
+        contextTag: `Order #${order.code}`,
+      })
+    );
     router.push("/messages");
   };
 
@@ -265,11 +325,21 @@ export function useOrderDetailService(
   };
 
   const handleContactSupport = () => {
-    toast.info("Connecting you with MyKostoma Support...");
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: "mykostoma-support",
+        participantHandle: "@mykostoma_support",
+        participantName: "MyKostoma Support",
+        participantRole: "Escrow & Customer Care",
+        participantVerified: true,
+        contextTag: `Order #${order.code} Support`,
+      })
+    );
+    router.push("/messages");
   };
 
   const handleViewPaymentHistory = () => {
-    toast.info(`Viewing escrow payment ledger for Order #${order.code}...`);
+    router.push("/wallet/transactions");
   };
 
   const handleViewProjectSpecs = () => {
@@ -283,7 +353,17 @@ export function useOrderDetailService(
   };
 
   const handleViewReceipt = () => {
-    toast.success(`Downloading official receipt for Order #${order.code}...`);
+    setReceiptData(buildReceiptFromOrder(order));
+  };
+
+  const handleCloseReceipt = () => {
+    setReceiptData(null);
+  };
+
+  const handleReorderService = () => {
+    router.push(
+      `/requests/new?reorderOrderId=${encodeURIComponent(order.id)}`
+    );
   };
 
   const handleConfirmRelease = async () => {
@@ -311,6 +391,8 @@ export function useOrderDetailService(
     setActiveMode,
     releaseModalOpen,
     setReleaseModalOpen,
+    receiptData,
+    handleCloseReceipt,
     handleBackToOrders,
     handleMessagePro,
     handleManageOrder,
@@ -323,6 +405,7 @@ export function useOrderDetailService(
     handleViewProjectSpecs,
     handleEscrowFaq,
     handleViewReceipt,
+    handleReorderService,
     handleConfirmRelease,
   };
 }
@@ -331,6 +414,7 @@ export function useOrderFeedbackService(orderId = "ORD-8821") {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const storeOrders = useAppSelector(selectAllOrders);
+  const currentUser = useAppSelector(selectCurrentUser);
 
   const [submitReviewMutation] = useSubmitOrderReviewMutation();
   const [raiseDisputeMutation] = useRaiseOrderDisputeMutation();
@@ -353,7 +437,16 @@ export function useOrderFeedbackService(orderId = "ORD-8821") {
   };
 
   const handleMessagePro = () => {
-    toast.info(`Opening chat with ${order.providerName}...`);
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: order.providerId,
+        participantName: order.providerName,
+        participantRole: `${order.serviceArea} Professional`,
+        participantVerified: order.providerVerified,
+        avatarUrl: order.providerAvatar,
+        contextTag: `Order #${order.code}`,
+      })
+    );
     router.push("/messages");
   };
 
@@ -375,17 +468,42 @@ export function useOrderFeedbackService(orderId = "ORD-8821") {
   };
 
   const handleConfirmDispute = async (reason: string, description: string) => {
+    const newDisputeId = `DSP-${Math.floor(1000 + Math.random() * 8999)}`;
+    const creatorName =
+      currentUser?.fullName ||
+      (currentUser?.firstName
+        ? `${currentUser.firstName} ${currentUser.lastName ?? ""}`.trim()
+        : "Sarah Jenkins");
+
     try {
       await raiseDisputeMutation({
         id: order.id,
         values: { reason, description },
       }).unwrap();
     } catch {
-      // Fallback simulated dispute creation
+      dispatch(
+        createDisputeCaseLocal({
+          id: newDisputeId,
+          code: newDisputeId,
+          orderId: order.id,
+          orderCode: order.code,
+          serviceTitle: order.title,
+          totalAmount: parseOrderAmount(order.totalAmount),
+          consumerName: creatorName,
+          consumerAvatarUrl: currentUser?.avatarUrl,
+          professionalName: order.providerName,
+          professionalAvatarUrl: order.providerAvatar,
+          creatorRole: "consumer",
+          creatorName,
+          creatorAvatarUrl: currentUser?.avatarUrl,
+          reason,
+          description,
+        })
+      );
     }
     setDisputeModalOpen(false);
     toast.success(
-      `Resolution ticket opened for Order #${order.code}. Escrow funds are now frozen pending review.`
+      `Resolution ticket ${newDisputeId} opened for Order #${order.code}. Escrow funds are now frozen pending review.`
     );
     router.push(`/orders/${encodeURIComponent(order.id)}`);
   };

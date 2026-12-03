@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectCurrentUser } from "@/store/slices/authSlice";
+import { openOrCreateConversationLocal } from "@/store/slices/messagesSlice";
+import type { ReceiptDocumentData } from "@/lib/receipt-export";
 import {
+  addSavedCardLocal,
   deleteProBankAccountLocal,
   initiateFundingSessionLocal,
   initiateProWithdrawalLocal,
@@ -17,6 +20,7 @@ import {
   selectProPayoutSettings,
   selectProWalletSummary,
   selectProWalletTransactions,
+  selectSavedPaymentCards,
   selectWalletSummary,
   selectWalletTransactions,
   setProPayoutScheduleLocal,
@@ -69,6 +73,8 @@ import {
   buildProPayoutSettingsHref,
   buildProWithdrawHref,
   buildProWithdrawStatusHref,
+  buildReceiptFromProWalletTransaction,
+  buildReceiptFromWalletTransaction,
   buildWalletFundHref,
   buildWalletFundingStatusHref,
   buildWalletOverviewHref,
@@ -81,6 +87,7 @@ import {
   filterWalletTransactions,
   findProWalletTransactionById,
   findWalletTransactionById,
+  formatWalletNaira,
   parseNumericInput,
   resolveMockVerifiedAccountName,
 } from "./walletHelpers";
@@ -141,6 +148,7 @@ export function useWalletFundService(
   const router = useRouter();
   const dispatch = useAppDispatch();
   const activeSession = useAppSelector(selectActiveFundingSession);
+  const savedCards = useAppSelector(selectSavedPaymentCards);
 
   const [initiateFundingMutation, { isLoading: isInitiating }] =
     useInitiateWalletFundingMutation();
@@ -159,6 +167,7 @@ export function useWalletFundService(
   const [secondsLeft, setSecondsLeft] = useState<number>(
     activeSession.bankDetails.expiresInSeconds
   );
+  const [isCardProcessing, setIsCardProcessing] = useState(false);
 
   useEffect(() => {
     if (step !== "transfer-instructions") return;
@@ -192,10 +201,12 @@ export function useWalletFundService(
   const handleContinue = useCallback(async () => {
     if (!canContinue) return;
 
+    const newReference = `MK-${Math.floor(100000 + Math.random() * 900000)}`;
     dispatch(
       initiateFundingSessionLocal({
         amount: parsedAmount,
         method: selectedMethod,
+        reference: newReference,
       })
     );
 
@@ -209,19 +220,7 @@ export function useWalletFundService(
     }
 
     if (selectedMethod === "card") {
-      dispatch(
-        updateFundingStatusLocal({
-          status: "success",
-          amount: parsedAmount,
-        })
-      );
-      router.push(
-        buildWalletFundingStatusHref({
-          status: "success",
-          ref: activeSession.reference,
-          amount: parsedAmount,
-        })
-      );
+      setStep("card-checkout");
       return;
     }
 
@@ -232,9 +231,71 @@ export function useWalletFundService(
     parsedAmount,
     selectedMethod,
     initiateFundingMutation,
-    router,
-    activeSession.reference,
   ]);
+
+  const handleCompleteCardPayment = useCallback(
+    async (cardPayload: {
+      brand: "Visa" | "Mastercard" | "Verve";
+      last4: string;
+      expiry: string;
+      holderName: string;
+      saveCard: boolean;
+      isNewCard: boolean;
+    }) => {
+      setIsCardProcessing(true);
+      const effectiveAmount =
+        parsedAmount > 0 ? parsedAmount : activeSession.amount;
+      const effectiveRef = activeSession.reference;
+
+      if (cardPayload.isNewCard && cardPayload.saveCard) {
+        dispatch(
+          addSavedCardLocal({
+            id: `card-${Date.now()}`,
+            brand: cardPayload.brand,
+            last4: cardPayload.last4,
+            expiry: cardPayload.expiry,
+            holderName: cardPayload.holderName,
+          })
+        );
+      }
+
+      dispatch(
+        updateFundingStatusLocal({
+          status: "success",
+          reference: effectiveRef,
+          amount: effectiveAmount,
+        })
+      );
+
+      try {
+        await confirmTransferMutation({
+          reference: effectiveRef,
+          amount: effectiveAmount,
+        }).unwrap();
+      } catch {
+        // Handled locally
+      }
+
+      toast.success(
+        `Wallet funded with ${formatWalletNaira(effectiveAmount)} via ${cardPayload.brand} •••• ${cardPayload.last4}!`
+      );
+      router.push(
+        buildWalletFundingStatusHref({
+          status: "success",
+          ref: effectiveRef,
+          amount: effectiveAmount,
+        })
+      );
+    },
+    [
+      parsedAmount,
+      activeSession.amount,
+      activeSession.reference,
+      dispatch,
+      confirmTransferMutation,
+      router,
+    ]
+  );
 
   const handleCopyField = useCallback(
     (field: "accountNumber" | "reference", value: string) => {
@@ -290,7 +351,7 @@ export function useWalletFundService(
   }, []);
 
   const handleTopBarBack = useCallback(() => {
-    if (step === "transfer-instructions") {
+    if (step === "transfer-instructions" || step === "card-checkout") {
       setStep("amount-method");
       return;
     }
@@ -301,12 +362,15 @@ export function useWalletFundService(
     step,
     amountInput,
     parsedAmount: parsedAmount > 0 ? parsedAmount : activeSession.amount,
+    reference: activeSession.reference,
     quickAmounts: WALLET_QUICK_AMOUNTS,
     selectedMethod,
     setSelectedMethod,
+    savedCards,
     canContinue,
     isInitiating,
     isConfirming,
+    isCardProcessing,
     bankDetails: {
       ...activeSession.bankDetails,
       expiresInSeconds: secondsLeft,
@@ -315,6 +379,7 @@ export function useWalletFundService(
     handleAmountInputChange,
     handleSelectQuickAmount,
     handleContinue,
+    handleCompleteCardPayment,
     handleCopyField,
     handleConfirmTransfer,
     handleCancelTransfer,
@@ -335,11 +400,51 @@ export function useWalletFundingStatusService(
   const [status, setStatus] = useState<WalletFundingStatusState>(
     initialStatus ?? activeSession.status ?? "pending"
   );
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [receiptData, setReceiptData] = useState<ReceiptDocumentData | null>(
+    null
+  );
 
   const effectiveAmount = initialAmount ?? activeSession.amount ?? 25000;
   const effectiveReference =
-    initialReference ??
-    (status === "failed" ? "MK-998823" : activeSession.reference || "MK-998822");
+    initialReference ?? (activeSession.reference || "MK-998822");
+
+  const confirmDepositSuccess = useCallback(() => {
+    setIsVerifying(true);
+    window.setTimeout(() => {
+      dispatch(
+        updateFundingStatusLocal({
+          status: "success",
+          reference: effectiveReference,
+          amount: effectiveAmount,
+        })
+      );
+      setStatus("success");
+      setIsVerifying(false);
+      toast.success(
+        `Deposit of ${formatWalletNaira(effectiveAmount)} confirmed!`
+      );
+    }, 900);
+  }, [dispatch, effectiveAmount, effectiveReference]);
+
+  // Auto-confirm pending bank transfer after realistic verification window
+  useEffect(() => {
+    if (status !== "pending") return;
+    const timer = window.setTimeout(() => {
+      dispatch(
+        updateFundingStatusLocal({
+          status: "success",
+          reference: effectiveReference,
+          amount: effectiveAmount,
+        })
+      );
+      setStatus("success");
+      toast.success(
+        `Bank transfer confirmed! ${formatWalletNaira(effectiveAmount)} credited.`
+      );
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [status, dispatch, effectiveReference, effectiveAmount]);
 
   const handleStatusSwitch = useCallback(
     (nextStatus: WalletFundingStatusState) => {
@@ -355,6 +460,44 @@ export function useWalletFundingStatusService(
     [dispatch, effectiveReference, effectiveAmount]
   );
 
+  const handleViewReceipt = useCallback(() => {
+    setReceiptData({
+      receiptNumber: `RCP-${effectiveReference}`,
+      issuedDate: new Date().toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }),
+      statusLabel: "Completed",
+      title:
+        activeSession.method === "card"
+          ? "Wallet Top-up via Debit Card"
+          : "Wallet Top-up via Bank Transfer",
+      referenceCode: effectiveReference,
+      providerName: "MyKostoma Wallet",
+      paymentMethod:
+        activeSession.method === "card"
+          ? "Debit / Credit Card"
+          : "Nigerian Bank Transfer",
+      escrowStatus: "Wallet Credited",
+      items: [
+        {
+          label: "Wallet Funding Deposit",
+          description: `Credited to Consumer Wallet (Ref: ${effectiveReference})`,
+          amount: formatWalletNaira(effectiveAmount),
+        },
+      ],
+      subtotal: formatWalletNaira(effectiveAmount),
+      feeLabel: "Processing Fee",
+      feeAmount: "₦0.00",
+      totalAmount: formatWalletNaira(effectiveAmount),
+    });
+  }, [activeSession.method, effectiveAmount, effectiveReference]);
+
+  const handleCloseReceipt = useCallback(() => {
+    setReceiptData(null);
+  }, []);
+
   const handleBackToWallet = useCallback(() => {
     router.push(buildWalletOverviewHref());
   }, [router]);
@@ -368,14 +511,29 @@ export function useWalletFundingStatusService(
   }, [router, effectiveAmount]);
 
   const handleContactSupport = useCallback(() => {
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: "mykostoma-support",
+        participantHandle: "@mykostoma_support",
+        participantName: "MyKostoma Support",
+        participantRole: "Escrow & Customer Care",
+        participantVerified: true,
+        contextTag: `Wallet Ref #${effectiveReference}`,
+      })
+    );
     router.push("/messages");
-  }, [router]);
+  }, [dispatch, effectiveReference, router]);
 
   return {
     status,
     amount: effectiveAmount,
     reference: effectiveReference,
     availableBalance: walletSummary.availableBalance,
+    isVerifying,
+    receiptData,
+    handleCloseReceipt,
+    handleVerifyTransferNow: confirmDepositSuccess,
+    handleViewReceipt,
     failureTitle: activeSession.failureTitle ?? "Payment Authorization Failed",
     failureMessage:
       activeSession.failureMessage ??
@@ -417,25 +575,17 @@ export function useWalletTransactionsService(
     [allTransactions, filters]
   );
 
-  const isUnfiltered =
-    filters.type === "all" &&
-    filters.status === "all" &&
-    !filters.searchQuery.trim();
-
-  const totalItems = isUnfiltered ? 142 : filteredTransactions.length;
-  const totalPages = Math.max(
-    1,
-    isUnfiltered ? 28 : Math.ceil(filteredTransactions.length / pageSize)
-  );
+  const totalItems = filteredTransactions.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
 
   const paginatedTransactions = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    const slice = filteredTransactions.slice(start, start + pageSize);
-    return slice.length > 0 ? slice : filteredTransactions.slice(0, pageSize);
-  }, [filteredTransactions, currentPage]);
+    const start = (safePage - 1) * pageSize;
+    return filteredTransactions.slice(start, start + pageSize);
+  }, [filteredTransactions, safePage]);
 
-  const startIndex = filteredTransactions.length === 0 ? 0 : 1;
-  const endIndex = Math.min(pageSize, filteredTransactions.length);
+  const startIndex = totalItems === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const endIndex = Math.min(safePage * pageSize, totalItems);
 
   const handleDateRangeChange = useCallback((dateRange: string) => {
     setFilters((prev) => ({ ...prev, dateRange }));
@@ -471,7 +621,7 @@ export function useWalletTransactionsService(
   return {
     filters,
     paginatedTransactions,
-    currentPage,
+    currentPage: safePage,
     setCurrentPage,
     totalPages,
     startIndex,
@@ -488,31 +638,20 @@ export function useWalletTransactionsService(
 
 export function useWalletTransactionDetailService(transactionId: string) {
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const storeTransactions = useAppSelector(selectWalletTransactions);
   const { data: apiTransaction } =
     useGetWalletTransactionByIdQuery(transactionId);
 
   const [copiedReference, setCopiedReference] = useState(false);
+  const [receiptData, setReceiptData] = useState<ReceiptDocumentData | null>(
+    null
+  );
 
   const transaction = useMemo(() => {
     if (apiTransaction) return apiTransaction;
     const matched = findWalletTransactionById(storeTransactions, transactionId);
-    if (matched) {
-      return {
-        ...matched,
-        type:
-          matched.id === "MK-TRX-99201"
-            ? ("escrow-release" as const)
-            : matched.type,
-        typeLabel:
-          matched.id === "MK-TRX-99201" ? "ESCROW RELEASE" : matched.typeLabel,
-        status:
-          matched.id === "MK-TRX-99201" ? ("success" as const) : matched.status,
-        statusLabel:
-          matched.id === "MK-TRX-99201" ? "Success" : matched.statusLabel,
-      };
-    }
-    return storeTransactions[0];
+    return matched ?? storeTransactions[0];
   }, [apiTransaction, storeTransactions, transactionId]);
 
   const handleCopyReference = useCallback(() => {
@@ -524,8 +663,12 @@ export function useWalletTransactionDetailService(transactionId: string) {
   }, [transaction.reference]);
 
   const handleDownloadReceipt = useCallback(() => {
-    exportTransactionsToCsv([transaction]);
+    setReceiptData(buildReceiptFromWalletTransaction(transaction));
   }, [transaction]);
+
+  const handleCloseReceipt = useCallback(() => {
+    setReceiptData(null);
+  }, []);
 
   const handleShareDetails = useCallback(() => {
     if (typeof navigator !== "undefined" && navigator.share) {
@@ -539,11 +682,22 @@ export function useWalletTransactionDetailService(transactionId: string) {
       return;
     }
     handleCopyReference();
+    toast.success(`Reference ${transaction.reference} copied to share.`);
   }, [transaction, handleCopyReference]);
 
   const handleContactSupport = useCallback(() => {
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: "mykostoma-support",
+        participantHandle: "@mykostoma_support",
+        participantName: "MyKostoma Support",
+        participantRole: "Escrow & Customer Care",
+        participantVerified: true,
+        contextTag: `Transaction #${transaction.reference}`,
+      })
+    );
     router.push("/messages");
-  }, [router]);
+  }, [dispatch, router, transaction.reference]);
 
   const handleBackToTransactions = useCallback(() => {
     router.push(buildWalletTransactionsHref());
@@ -552,6 +706,8 @@ export function useWalletTransactionDetailService(transactionId: string) {
   return {
     transaction,
     copiedReference,
+    receiptData,
+    handleCloseReceipt,
     handleCopyReference,
     handleDownloadReceipt,
     handleShareDetails,
@@ -676,26 +832,17 @@ export function useProWalletTransactionsService() {
     [allTransactions, filters]
   );
 
-  const isDefaultUnfiltered =
-    !filters.searchQuery.trim() &&
-    filters.type === "all" &&
-    filters.status === "all" &&
-    filters.month === "oct-2026";
-
-  const totalItems = isDefaultUnfiltered ? 24 : filteredTransactions.length;
-  const totalPages = Math.max(
-    1,
-    isDefaultUnfiltered ? 5 : Math.ceil(filteredTransactions.length / pageSize)
-  );
+  const totalItems = filteredTransactions.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
 
   const paginatedTransactions = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    const slice = filteredTransactions.slice(start, start + pageSize);
-    return slice.length > 0 ? slice : filteredTransactions.slice(0, pageSize);
-  }, [filteredTransactions, currentPage]);
+    const start = (safePage - 1) * pageSize;
+    return filteredTransactions.slice(start, start + pageSize);
+  }, [filteredTransactions, safePage]);
 
-  const startIndex = filteredTransactions.length === 0 ? 0 : 1;
-  const endIndex = Math.min(pageSize, filteredTransactions.length);
+  const startIndex = totalItems === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const endIndex = Math.min(safePage * pageSize, totalItems);
 
   const handleSearchChange = useCallback((searchQuery: string) => {
     setFilters((prev) => ({ ...prev, searchQuery }));
@@ -751,7 +898,7 @@ export function useProWalletTransactionsService() {
     monthOptions: PRO_WALLET_MONTH_OPTIONS,
     typeOptions: PRO_WALLET_TYPE_OPTIONS,
     statusOptions: PRO_WALLET_STATUS_OPTIONS,
-    currentPage,
+    currentPage: safePage,
     setCurrentPage,
     totalPages,
     startIndex,
@@ -770,11 +917,15 @@ export function useProWalletTransactionsService() {
 
 export function useProWalletTransactionDetailService(transactionId: string) {
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const storeTransactions = useAppSelector(selectProWalletTransactions);
   const { data: apiTransaction } =
     useGetProWalletTransactionByIdQuery(transactionId);
 
   const [copiedReference, setCopiedReference] = useState(false);
+  const [receiptData, setReceiptData] = useState<ReceiptDocumentData | null>(
+    null
+  );
 
   const transaction = useMemo<ProWalletTransactionItem>(() => {
     return (
@@ -806,9 +957,12 @@ export function useProWalletTransactionDetailService(transactionId: string) {
   }, [router]);
 
   const handleDownloadReceipt = useCallback(() => {
-    exportProTransactionsToCsv([transaction]);
-    toast.success(`Downloading receipt for #${transaction.id}...`);
+    setReceiptData(buildReceiptFromProWalletTransaction(transaction));
   }, [transaction]);
+
+  const handleCloseReceipt = useCallback(() => {
+    setReceiptData(null);
+  }, []);
 
   const handleOpenRelatedProject = useCallback(() => {
     if (transaction.relatedOrderId) {
@@ -819,12 +973,31 @@ export function useProWalletTransactionDetailService(transactionId: string) {
   }, [router, transaction.relatedOrderId]);
 
   const handleMessageClient = useCallback(() => {
+    dispatch(
+      openOrCreateConversationLocal({
+        participantName: transaction.clientName || "Client",
+        participantRole: "Client",
+        contextTag: transaction.relatedOrderId
+          ? `Order #${transaction.relatedOrderId}`
+          : `Tx #${transaction.id}`,
+      })
+    );
     router.push("/messages");
-  }, [router]);
+  }, [dispatch, router, transaction.clientName, transaction.id, transaction.relatedOrderId]);
 
   const handleContactSupport = useCallback(() => {
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: "mykostoma-support",
+        participantHandle: "@mykostoma_support",
+        participantName: "MyKostoma Support",
+        participantRole: "Escrow & Customer Care",
+        participantVerified: true,
+        contextTag: `Tx #${transaction.id}`,
+      })
+    );
     router.push("/messages");
-  }, [router]);
+  }, [dispatch, router, transaction.id]);
 
   const handleReportIssue = useCallback(() => {
     toast.info(`Issue report opened for transaction #${transaction.id}.`);
@@ -833,6 +1006,8 @@ export function useProWalletTransactionDetailService(transactionId: string) {
   return {
     transaction,
     copiedReference,
+    receiptData,
+    handleCloseReceipt,
     handleCopyReference,
     handleBackToHistory,
     handleDownloadReceipt,
@@ -1153,11 +1328,12 @@ export function useProWithdrawFlowService(
 
   const summary = useAppSelector(selectProWalletSummary);
   const bankAccounts = useAppSelector(selectProBankAccounts);
+  const payoutSettings = useAppSelector(selectProPayoutSettings);
   const [initiateWithdrawalMutation] = useInitiateProWithdrawalMutation();
 
   const [step, setStep] = useState<ProWithdrawalStep>(initialStep);
   const [amountInput, setAmountInput] = useState<string>("");
-  const [activePercent, setActivePercent] = useState<number | null>(100);
+  const [activePercent, setActivePercent] = useState<number | null>(null);
   const [selectedBankId, setSelectedBankId] = useState<string>(() => {
     const primary = bankAccounts.find((b) => b.isPrimary) ?? bankAccounts[0];
     return primary?.id ?? "";
@@ -1278,6 +1454,7 @@ export function useProWithdrawFlowService(
     bankAccounts,
     selectedBankId: selectedBank?.id ?? "",
     selectedBank,
+    require2FA: payoutSettings.require2FAForWithdrawals,
     validationError,
     isSubmitting,
     handleAmountChange,
@@ -1358,14 +1535,25 @@ export function useProWithdrawStatusService(
   }, [router, effectiveSession.transactionId]);
 
   const handleDownloadReceipt = useCallback(() => {
+    const now = new Date();
+    const dateFormatted = now.toLocaleDateString("en-US", {
+      month: "short",
+      day: "2-digit",
+      year: "numeric",
+    });
+    const timePart = now.toLocaleTimeString("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
     exportProTransactionsToCsv([
       {
         id: effectiveSession.transactionId,
         referenceId: `#REF-${effectiveSession.transactionId.slice(-5)}`,
-        dateFormatted: "Oct 24, 2026",
-        dateTimeFormatted: "Oct 24, 2026, 14:30",
-        dateISO: "2026-10-24",
-        monthKey: "oct-2026",
+        dateFormatted,
+        dateTimeFormatted: `${dateFormatted}, ${timePart}`,
+        dateISO: now.toISOString().slice(0, 10),
+        monthKey: `${now.toLocaleDateString("en-US", { month: "short" }).toLowerCase()}-${now.getFullYear()}`,
         title: `Withdrawal to ${effectiveSession.bankShortName}`,
         subtitle: "Payout",
         description: `Payout to ${effectiveSession.bankName} (•••• ${effectiveSession.last4}).`,

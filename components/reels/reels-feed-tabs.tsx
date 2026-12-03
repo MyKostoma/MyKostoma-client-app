@@ -34,14 +34,14 @@ export function ReelsFeedTabs({
   return (
     <div
       className={cn(
-        "sticky top-0 z-30 flex justify-center -mt-2 sm:-mt-4 lg:-mt-6 py-1.5 pointer-events-none",
+        "absolute top-1.5 inset-x-0 z-30 flex justify-center pointer-events-none",
         className
       )}
     >
       <nav
         ref={navRef}
         aria-label="Reels feed tabs"
-        className="pointer-events-auto inline-flex items-center gap-2 md:gap-8 overflow-x-auto no-scrollbar rounded-full md:rounded-none bg-transparent backdrop-blur-md px-1.5 py-1 md:px-4 md:py-1.5"
+        className="pointer-events-auto inline-flex items-center gap-6 sm:gap-8 overflow-x-auto no-scrollbar bg-transparent px-3 py-1"
       >
         {FEED_TABS.map((tab) => {
           const isActive = activeTab === tab.id;
@@ -65,10 +65,10 @@ export function ReelsFeedTabs({
                 onTabChange(tab.id);
               }}
               className={cn(
-                "relative shrink-0 px-4 py-1.5 md:px-2 md:py-1.5 rounded-full md:rounded-none text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer outline-none",
+                "relative shrink-0 px-1.5 py-1.5 bg-transparent text-xs sm:text-sm font-bold whitespace-nowrap transition-colors cursor-pointer outline-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.28)]",
                 isActive
-                  ? "bg-primary text-primary-foreground shadow-xs md:shadow-none md:bg-transparent md:text-foreground"
-                  : "text-foreground/80 hover:text-foreground hover:bg-secondary/40 md:text-muted-foreground md:hover:text-foreground md:hover:bg-transparent"
+                  ? "text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               <span>{tab.label}</span>
@@ -76,7 +76,7 @@ export function ReelsFeedTabs({
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="hidden md:block absolute bottom-0 left-0 right-0 h-0.5 bg-primary rounded-full"
+                  className="block absolute bottom-0 left-0 right-0 h-0.5 bg-primary rounded-full"
                 />
               )}
             </button>

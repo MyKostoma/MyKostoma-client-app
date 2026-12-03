@@ -9,6 +9,8 @@ import {
   archiveProQuotationLocal,
   clearComparedQuotations,
   rejectQuotationItem,
+  requestQuotationRevisionLocal,
+  resetQuotationFilters,
   restoreQuotationItem,
   selectAllProQuotations,
   selectAllQuotations,
@@ -16,12 +18,14 @@ import {
   selectProQuotationsActiveTab,
   selectProQuotationsPage,
   selectProQuotationsSearchQuery,
+  selectQuotationFilters,
   selectQuotationsActiveTab,
   selectQuotationsSearchQuery,
   setProQuotationStatusLocal,
   setProQuotationsActiveTab,
   setProQuotationsPage,
   setProQuotationsSearchQuery,
+  setQuotationFilters,
   setQuotationsActiveTab,
   setQuotationsSearchQuery,
   toggleComparedQuotationId,
@@ -38,6 +42,9 @@ import {
   useRestoreQuotationMutation,
   useUpdateProfessionalQuotationMutation,
 } from "@/store/slices/quotationsSlice";
+import { addOrderLocal } from "@/store/slices/ordersSlice";
+import { openOrCreateConversationLocal } from "@/store/slices/messagesSlice";
+import type { ReceiptDocumentData } from "@/lib/receipt-export";
 import {
   DEFAULT_PROFESSIONAL_QUOTATIONS,
   DEFAULT_QUOTATIONS,
@@ -50,6 +57,7 @@ import type {
   ProfessionalQuotationTabFilter,
   ProfessionalQuotationVersionItem,
   ProfessionalUpdateQuoteFormValues,
+  QuotationFiltersState,
   QuotationItem,
   QuotationRevisionEntry,
   QuotationRevisionFormValues,
@@ -58,7 +66,10 @@ import type {
 } from "../types";
 import {
   INITIAL_REVISION_FORM_VALUES,
+  buildOrderFromQuotation,
+  buildReceiptFromQuotation,
   calculateUpdatedQuoteTotal,
+  countActiveQuotationFilters,
   filterProfessionalQuotations,
   filterQuotationsList,
   findProfessionalQuotationById,
@@ -75,6 +86,7 @@ export function useQuotationsListService(initialQuotations?: QuotationItem[]) {
   const activeTab = useAppSelector(selectQuotationsActiveTab);
   const searchQuery = useAppSelector(selectQuotationsSearchQuery);
   const comparedIds = useAppSelector(selectComparedQuotationIds);
+  const filters = useAppSelector(selectQuotationFilters);
 
   const { data: apiQuotations, isFetching } = useGetQuotationsQuery(
     { tab: activeTab, search: searchQuery },
@@ -94,11 +106,28 @@ export function useQuotationsListService(initialQuotations?: QuotationItem[]) {
   const [rejectingQuote, setRejectingQuote] = useState<QuotationItem | null>(
     null
   );
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+
+  const requestTitleOptions = useMemo(
+    () => Array.from(new Set(quotations.map((q) => q.requestTitle))),
+    [quotations]
+  );
+
+  const activeFiltersCount = useMemo(
+    () => countActiveQuotationFilters(filters),
+    [filters]
+  );
 
   const filteredQuotations = useMemo(
     () =>
-      filterQuotationsList(quotations, activeTab, searchQuery, comparedIds),
-    [quotations, activeTab, searchQuery, comparedIds]
+      filterQuotationsList(
+        quotations,
+        activeTab,
+        searchQuery,
+        comparedIds,
+        filters
+      ),
+    [quotations, activeTab, searchQuery, comparedIds, filters]
   );
 
   const setActiveTab = (tab: QuotationTabFilter) => {
@@ -107,6 +136,14 @@ export function useQuotationsListService(initialQuotations?: QuotationItem[]) {
 
   const setSearchQuery = (query: string) => {
     dispatch(setQuotationsSearchQuery(query));
+  };
+
+  const handleUpdateFilters = (nextFilters: QuotationFiltersState) => {
+    dispatch(setQuotationFilters(nextFilters));
+  };
+
+  const handleResetFilters = () => {
+    dispatch(resetQuotationFilters());
   };
 
   const handleToggleCompare = (quote: QuotationItem) => {
@@ -127,25 +164,34 @@ export function useQuotationsListService(initialQuotations?: QuotationItem[]) {
 
   const handleConfirmAccept = async () => {
     if (!acceptingQuote) return;
+    const generatedOrderCode = `ORD-${Math.floor(10000 + Math.random() * 89999)}`;
+    let resolvedOrderCode = generatedOrderCode;
     try {
-      await acceptQuotationMutation({ id: acceptingQuote.id }).unwrap();
+      const res = await acceptQuotationMutation({ id: acceptingQuote.id }).unwrap();
+      resolvedOrderCode = res.orderCode || generatedOrderCode;
+      dispatch(
+        acceptQuotationItem({ id: acceptingQuote.id, orderCode: resolvedOrderCode })
+      );
     } catch {
-      dispatch(acceptQuotationItem({ id: acceptingQuote.id }));
+      dispatch(
+        acceptQuotationItem({ id: acceptingQuote.id, orderCode: resolvedOrderCode })
+      );
     }
+    dispatch(addOrderLocal(buildOrderFromQuotation(acceptingQuote, resolvedOrderCode)));
     toast.success(
-      `Quote from ${acceptingQuote.providerName} accepted! Order created.`
+      `Quote from ${acceptingQuote.providerName} accepted! Order #${resolvedOrderCode} created.`
     );
     const targetId = acceptingQuote.id;
     setAcceptingQuote(null);
     router.push(`/quotations/${encodeURIComponent(targetId)}`);
   };
 
-  const handleConfirmReject = async () => {
+  const handleConfirmReject = async (reason?: string) => {
     if (!rejectingQuote) return;
     try {
-      await rejectQuotationMutation({ id: rejectingQuote.id }).unwrap();
+      await rejectQuotationMutation({ id: rejectingQuote.id, reason }).unwrap();
     } catch {
-      dispatch(rejectQuotationItem(rejectingQuote.id));
+      dispatch(rejectQuotationItem({ id: rejectingQuote.id, reason }));
     }
     toast.success(`Quote from ${rejectingQuote.providerName} rejected.`);
     setRejectingQuote(null);
@@ -167,7 +213,7 @@ export function useQuotationsListService(initialQuotations?: QuotationItem[]) {
   };
 
   const handleToggleFilters = () => {
-    toast.info("Filter options coming soon.");
+    setIsFilterOpen((prev) => !prev);
   };
 
   const handlePromoteRequest = () => {
@@ -177,10 +223,18 @@ export function useQuotationsListService(initialQuotations?: QuotationItem[]) {
   };
 
   return {
+    quotationsCount: quotations.length,
     activeTab,
     setActiveTab,
     searchQuery,
     setSearchQuery,
+    filters,
+    requestTitleOptions,
+    activeFiltersCount,
+    isFilterOpen,
+    setIsFilterOpen,
+    handleUpdateFilters,
+    handleResetFilters,
     comparedIds,
     filteredQuotations,
     isFetching,
@@ -224,6 +278,11 @@ export function useQuotationDetailService(quotationId = "QT-8821-A") {
   );
   const [acceptModalOpen, setAcceptModalOpen] = useState(false);
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
+  const [selectedRevision, setSelectedRevision] =
+    useState<QuotationRevisionEntry | null>(null);
+  const [receiptData, setReceiptData] = useState<ReceiptDocumentData | null>(
+    null
+  );
 
   const effectiveStatus = statusOverride ?? matchedQuote.status;
   const quotation: QuotationItem = useMemo(
@@ -251,21 +310,30 @@ export function useQuotationDetailService(quotationId = "QT-8821-A") {
   };
 
   const handleConfirmAccept = async () => {
+    const generatedOrderCode = `ORD-${Math.floor(10000 + Math.random() * 89999)}`;
+    let resolvedOrderCode = generatedOrderCode;
     try {
-      await acceptQuotationMutation({ id: quotation.id }).unwrap();
+      const res = await acceptQuotationMutation({ id: quotation.id }).unwrap();
+      resolvedOrderCode = res.orderCode || generatedOrderCode;
+      dispatch(
+        acceptQuotationItem({ id: quotation.id, orderCode: resolvedOrderCode })
+      );
     } catch {
-      dispatch(acceptQuotationItem({ id: quotation.id }));
+      dispatch(
+        acceptQuotationItem({ id: quotation.id, orderCode: resolvedOrderCode })
+      );
     }
+    dispatch(addOrderLocal(buildOrderFromQuotation(quotation, resolvedOrderCode)));
     setAcceptModalOpen(false);
     setStatusOverride("accepted");
-    toast.success("Quote accepted and converted into an active order!");
+    toast.success(`Quote accepted! Order #${resolvedOrderCode} created.`);
   };
 
-  const handleConfirmReject = async () => {
+  const handleConfirmReject = async (reason?: string) => {
     try {
-      await rejectQuotationMutation({ id: quotation.id }).unwrap();
+      await rejectQuotationMutation({ id: quotation.id, reason }).unwrap();
     } catch {
-      dispatch(rejectQuotationItem(quotation.id));
+      dispatch(rejectQuotationItem({ id: quotation.id, reason }));
     }
     setRejectModalOpen(false);
     setStatusOverride("rejected");
@@ -283,14 +351,28 @@ export function useQuotationDetailService(quotationId = "QT-8821-A") {
   };
 
   const handleGoToOrder = () => {
-    router.push("/orders");
+    const targetOrderCode = quotation.orderCode || "ORD-NG88293";
+    router.push(`/orders/${encodeURIComponent(targetOrderCode)}`);
   };
 
   const handleViewReceipt = () => {
-    toast.info("Downloading order receipt...");
+    setReceiptData(buildReceiptFromQuotation(quotation));
+  };
+
+  const handleCloseReceipt = () => {
+    setReceiptData(null);
   };
 
   const handleMessageArtisan = () => {
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: quotation.providerId,
+        participantName: quotation.providerName,
+        participantRole: quotation.providerRole,
+        participantVerified: quotation.providerVerified,
+        contextTag: `Quote #${quotation.code}`,
+      })
+    );
     router.push("/messages");
   };
 
@@ -299,17 +381,24 @@ export function useQuotationDetailService(quotationId = "QT-8821-A") {
   };
 
   const handleViewProfile = () => {
-    toast.info(`Viewing profile for ${quotation.providerName}`);
+    router.push(`/profile/${encodeURIComponent(quotation.providerId)}`);
   };
 
   const handleSelectRevision = (rev: QuotationRevisionEntry) => {
+    setSelectedRevision(rev);
     toast.info(`Viewing ${rev.versionLabel} (${rev.amount})`);
+  };
+
+  const handleClearSelectedRevision = () => {
+    setSelectedRevision(null);
   };
 
   return {
     quotation,
     isUpdated,
     canManage,
+    selectedRevision,
+    receiptData,
     acceptModalOpen,
     setAcceptModalOpen,
     rejectModalOpen,
@@ -322,10 +411,12 @@ export function useQuotationDetailService(quotationId = "QT-8821-A") {
     handleRestoreQuote,
     handleGoToOrder,
     handleViewReceipt,
+    handleCloseReceipt,
     handleMessageArtisan,
     handleViewOriginalRequest,
     handleViewProfile,
     handleSelectRevision,
+    handleClearSelectedRevision,
   };
 }
 
@@ -370,25 +461,34 @@ export function useCompareQuotationsService(selectedIds?: string[]) {
 
   const handleConfirmAccept = async () => {
     if (!acceptingQuote) return;
+    const generatedOrderCode = `ORD-${Math.floor(10000 + Math.random() * 89999)}`;
+    let resolvedOrderCode = generatedOrderCode;
     try {
-      await acceptQuotationMutation({ id: acceptingQuote.id }).unwrap();
+      const res = await acceptQuotationMutation({ id: acceptingQuote.id }).unwrap();
+      resolvedOrderCode = res.orderCode || generatedOrderCode;
+      dispatch(
+        acceptQuotationItem({ id: acceptingQuote.id, orderCode: resolvedOrderCode })
+      );
     } catch {
-      dispatch(acceptQuotationItem({ id: acceptingQuote.id }));
+      dispatch(
+        acceptQuotationItem({ id: acceptingQuote.id, orderCode: resolvedOrderCode })
+      );
     }
+    dispatch(addOrderLocal(buildOrderFromQuotation(acceptingQuote, resolvedOrderCode)));
     toast.success(
-      `Quote from ${acceptingQuote.providerName} accepted! Redirecting...`
+      `Quote from ${acceptingQuote.providerName} accepted! Order #${resolvedOrderCode} created.`
     );
     const targetId = acceptingQuote.id;
     setAcceptingQuote(null);
     router.push(`/quotations/${encodeURIComponent(targetId)}`);
   };
 
-  const handleConfirmReject = async () => {
+  const handleConfirmReject = async (reason?: string) => {
     if (!rejectingQuote) return;
     try {
-      await rejectQuotationMutation({ id: rejectingQuote.id }).unwrap();
+      await rejectQuotationMutation({ id: rejectingQuote.id, reason }).unwrap();
     } catch {
-      dispatch(rejectQuotationItem(rejectingQuote.id));
+      dispatch(rejectQuotationItem({ id: rejectingQuote.id, reason }));
     }
     setComparedQuotes((prev) =>
       prev.filter((q) => q.id !== rejectingQuote.id)
@@ -416,6 +516,7 @@ export function useCompareQuotationsService(selectedIds?: string[]) {
 
 export function useRequestRevisionService(quotationId = "QT-8821-A") {
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const storeQuotations = useAppSelector(selectAllQuotations);
   const [requestRevisionMutation] = useRequestQuotationRevisionMutation();
 
@@ -446,7 +547,12 @@ export function useRequestRevisionService(quotationId = "QT-8821-A") {
         values: formValues,
       }).unwrap();
     } catch {
-      // Fallback simulated revision request
+      dispatch(
+        requestQuotationRevisionLocal({
+          id: quotation.id,
+          changesDescription: formValues.changesDescription.trim(),
+        })
+      );
     }
     toast.success(
       `Revision request sent to ${quotation.providerName}. You will be notified once updated.`

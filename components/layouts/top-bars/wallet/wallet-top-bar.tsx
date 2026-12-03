@@ -132,9 +132,11 @@ export function WalletTopBar({
             className="relative size-9 rounded-xl border border-border bg-card hover:bg-secondary/60 text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer"
           >
             <Bell className="size-4" />
-            <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
-              {unreadNotifs > 0 ? unreadNotifs : 3}
-            </span>
+            {unreadNotifs > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
+                {unreadNotifs}
+              </span>
+            )}
           </button>
 
           <NotificationModal

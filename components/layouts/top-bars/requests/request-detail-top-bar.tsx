@@ -77,7 +77,7 @@ export function RequestDetailTopBar({
           </Button>
         )}
 
-        {onEditRequest && (
+        {canClose && onEditRequest && (
           <Button
             type="button"
             variant="default"

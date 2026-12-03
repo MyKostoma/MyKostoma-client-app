@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Home,
   Search,
   FileText,
   ShoppingBag,
@@ -34,7 +33,6 @@ import { SidebarBrandLogo } from "./sidebar-brand-logo";
 import type { SidebarNavItem, SidebarProps } from "./types";
 
 export const DEFAULT_CONSUMER_NAV_ITEMS: SidebarNavItem[] = [
-  { id: "browse", label: "Browse", href: "/dashboard", icon: Home },
   { id: "requests", label: "Requests", href: "/requests", icon: Search },
   { id: "quotations", label: "Quotations", href: "/quotations", icon: FileText },
   { id: "orders", label: "Orders", href: "/orders", icon: ShoppingBag },
@@ -92,9 +90,6 @@ export function ConsumerSidebar({
       return activeItemId === id;
     }
     if (!href) return false;
-    if (href === "/dashboard") {
-      return pathname === "/dashboard" || pathname === "/dashboard/";
-    }
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 

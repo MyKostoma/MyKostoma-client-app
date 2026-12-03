@@ -1,9 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { openOrCreateConversationLocal } from "@/store/slices/messagesSlice";
+import { selectAllOrders } from "@/store/slices/ordersSlice";
+import { REQUEST_CATEGORY_OPTIONS } from "@/components/requests/request-form";
 import {
   addRequestItem,
   closeRequestItem,
@@ -97,10 +100,21 @@ export function useRequestsListService(initialRequests?: ConsumerRequestItem[]) 
   };
 
   const handleContactSupport = () => {
-    toast.info("Connecting you with MyKostoma 24/7 Support...");
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: "mykostoma-support",
+        participantHandle: "@mykostoma_support",
+        participantName: "MyKostoma Support",
+        participantRole: "Escrow & Customer Care",
+        participantVerified: true,
+        contextTag: "Requests Support",
+      })
+    );
+    router.push("/messages");
   };
 
   return {
+    requestsCount: requests.length,
     activeTab,
     setActiveTab,
     searchQuery,
@@ -174,25 +188,151 @@ export function useRequestDetailService(requestId = "REQ-2026-0842") {
 
 export function useCreateRequestService(initialSubmitted = false) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const dispatch = useAppDispatch();
+  const allOrders = useAppSelector(selectAllOrders);
   const [createRequestMutation] = useCreateRequestMutation();
 
+  const reorderOrderId = searchParams.get("reorderOrderId");
+  const reorderOrder = useMemo(
+    () =>
+      reorderOrderId
+        ? allOrders.find(
+            (o) =>
+              o.id.toLowerCase() === reorderOrderId.toLowerCase() ||
+              o.code.toLowerCase() === reorderOrderId.toLowerCase()
+          )
+        : undefined,
+    [allOrders, reorderOrderId]
+  );
+
   const [isSubmitted, setIsSubmitted] = useState(initialSubmitted);
+  const [createdRequestId, setCreatedRequestId] = useState("REQ-2026-0842");
   const [formValues, setFormValues] = useState<RequestFormValues>(
     INITIAL_REQUEST_FORM_VALUES
   );
+
+  useEffect(() => {
+    if (!reorderOrder) return;
+
+    const standardMatch = REQUEST_CATEGORY_OPTIONS.some(
+      (opt) =>
+        opt.value !== "Others" &&
+        opt.value.toLowerCase() === reorderOrder.serviceArea.toLowerCase()
+    );
+    const numericBudget = reorderOrder.totalAmount
+      .replace(/[^0-9]/g, "")
+      .replace(/00$/, "");
+    const formattedBudget = numericBudget
+      ? Number(numericBudget).toLocaleString("en-NG")
+      : "";
+
+    setFormValues({
+      title: reorderOrder.title,
+      category: standardMatch ? reorderOrder.serviceArea : "Others",
+      customCategory: standardMatch ? "" : reorderOrder.serviceArea,
+      description: `Re-ordering "${reorderOrder.title}" previously completed by ${reorderOrder.providerName} (${reorderOrder.code}) at ${reorderOrder.workAddress}.`,
+      budgetMin: formattedBudget,
+      budgetMax: formattedBudget,
+      timeline: "Within 1 week",
+      location: reorderOrder.workAddress,
+      photos: [],
+    });
+  }, [reorderOrder]);
+
+  const reorderBannerText = reorderOrder
+    ? `Autofilled from previous order ${reorderOrder.code} (${reorderOrder.title} with ${reorderOrder.providerName}). Review or adjust any details before submitting.`
+    : undefined;
 
   const handleSaveDraft = () => {
     toast.success("Request saved as draft.");
   };
 
   const handleSubmit = async () => {
-    try {
-      const created = await createRequestMutation(formValues).unwrap();
-      dispatch(addRequestItem(created));
-    } catch {
-      // Fallback simulated creation
+    const title = formValues.title.trim();
+    const effectiveCategory =
+      formValues.category === "Others"
+        ? (formValues.customCategory ?? "").trim()
+        : formValues.category.trim();
+    const description = formValues.description.trim();
+
+    if (!title) {
+      toast.error("Please enter a request title.");
+      return;
     }
+    if (!effectiveCategory) {
+      toast.error(
+        formValues.category === "Others"
+          ? "Please enter your custom category."
+          : "Please select a category."
+      );
+      return;
+    }
+    if (!description) {
+      toast.error("Please describe the work required.");
+      return;
+    }
+
+    const newId = `REQ-2026-${Math.floor(1000 + Math.random() * 8999)}`;
+    const minVal = parseNairaAmount(formValues.budgetMin);
+    const maxVal = parseNairaAmount(formValues.budgetMax);
+    const formattedBudget =
+      minVal > 0 && maxVal > 0
+        ? `₦${minVal.toLocaleString("en-NG")} — ₦${maxVal.toLocaleString("en-NG")}`
+        : maxVal > 0
+          ? `₦${maxVal.toLocaleString("en-NG")}.00`
+          : minVal > 0
+            ? `₦${minVal.toLocaleString("en-NG")}.00`
+            : "Flexible Budget";
+
+    const todayLabel = new Date().toLocaleDateString("en-US", {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+
+    const fallbackCreated: ConsumerRequestItem = {
+      id: newId,
+      code: newId,
+      title,
+      category: effectiveCategory,
+      dateLabel: "Posted Just now",
+      postedDateFull: todayLabel,
+      budget: formattedBudget,
+      budgetMin: formValues.budgetMin.trim() || undefined,
+      budgetMax: formValues.budgetMax.trim() || undefined,
+      budgetRangeLabel: formattedBudget,
+      location: formValues.location.trim() || "Lagos, Nigeria",
+      addressFull: formValues.location.trim() || "Lagos, Nigeria",
+      timeline: formValues.timeline || "Flexible",
+      quotesCount: 0,
+      quotesBadgeLabel: "0 Quotes",
+      status: "open",
+      description,
+      photosCount: formValues.photos.length,
+      photos: formValues.photos,
+      quotes: [],
+    };
+
+    try {
+      const created = await createRequestMutation({
+        ...formValues,
+        category: effectiveCategory,
+      }).unwrap();
+      const mergedCreated: ConsumerRequestItem = {
+        ...fallbackCreated,
+        ...created,
+        photos: formValues.photos,
+        photosCount: formValues.photos.length,
+      };
+      dispatch(addRequestItem(mergedCreated));
+      setCreatedRequestId(mergedCreated.id);
+    } catch {
+      dispatch(addRequestItem(fallbackCreated));
+      setCreatedRequestId(fallbackCreated.id);
+    }
+
+    toast.success("Service request posted!");
     setIsSubmitted(true);
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -204,11 +344,11 @@ export function useCreateRequestService(initialSubmitted = false) {
   };
 
   const handleViewRequestDetail = () => {
-    router.push("/requests/REQ-2026-0842");
+    router.push(`/requests/${encodeURIComponent(createdRequestId)}`);
   };
 
   const handleNotificationsClick = () => {
-    router.push("/dashboard");
+    router.push("/notifications");
   };
 
   const handleInboxClick = () => {
@@ -223,6 +363,7 @@ export function useCreateRequestService(initialSubmitted = false) {
     isSubmitted,
     formValues,
     setFormValues,
+    reorderBannerText,
     handleSaveDraft,
     handleSubmit,
     handleBackToRequests,
@@ -235,29 +376,115 @@ export function useCreateRequestService(initialSubmitted = false) {
 
 export function useEditRequestService(
   requestId = "REQ-2026-0842",
-  initialValues: RequestFormValues = DEFAULT_EDIT_REQUEST_VALUES
+  initialValues?: RequestFormValues
 ) {
   const router = useRouter();
   const dispatch = useAppDispatch();
+  const storeRequests = useAppSelector(selectAllRequests);
   const [updateRequestMutation] = useUpdateRequestMutation();
 
+  const existingRequest = useMemo(
+    () =>
+      findRequestById(storeRequests, requestId) ??
+      findRequestById(DEFAULT_CONSUMER_REQUESTS, requestId),
+    [storeRequests, requestId]
+  );
+
+  const resolvedInitialValues = useMemo<RequestFormValues>(() => {
+    if (initialValues) return initialValues;
+    if (!existingRequest) return DEFAULT_EDIT_REQUEST_VALUES;
+
+    const isStandardCategory = REQUEST_CATEGORY_OPTIONS.some(
+      (opt) =>
+        opt.value !== "Others" &&
+        opt.value.toLowerCase() === existingRequest.category.toLowerCase()
+    );
+
+    return {
+      title: existingRequest.title,
+      category: isStandardCategory ? existingRequest.category : "Others",
+      customCategory: isStandardCategory ? "" : existingRequest.category,
+      description: existingRequest.description,
+      budgetMin: existingRequest.budgetMin ?? "",
+      budgetMax: existingRequest.budgetMax ?? "",
+      timeline: existingRequest.timeline,
+      location: existingRequest.addressFull || existingRequest.location,
+      photos: existingRequest.photos ?? [],
+    };
+  }, [existingRequest, initialValues]);
+
   const [formValues, setFormValues] =
-    useState<RequestFormValues>(initialValues);
+    useState<RequestFormValues>(resolvedInitialValues);
+
+  useEffect(() => {
+    setFormValues(resolvedInitialValues);
+  }, [resolvedInitialValues]);
 
   const handleBackToDetail = () => {
     router.push(`/requests/${encodeURIComponent(requestId)}`);
   };
 
   const handleSaveChanges = async () => {
+    const title = formValues.title.trim();
+    const effectiveCategory =
+      formValues.category === "Others"
+        ? (formValues.customCategory ?? "").trim()
+        : formValues.category.trim();
+    const description = formValues.description.trim();
+
+    if (!title || !effectiveCategory || !description) {
+      toast.error("Title, category, and description are required.");
+      return;
+    }
+
+    const minVal = parseNairaAmount(formValues.budgetMin);
+    const maxVal = parseNairaAmount(formValues.budgetMax);
+    const formattedBudget =
+      minVal > 0 && maxVal > 0
+        ? `₦${minVal.toLocaleString("en-NG")} — ₦${maxVal.toLocaleString("en-NG")}`
+        : maxVal > 0
+          ? `₦${maxVal.toLocaleString("en-NG")}.00`
+          : existingRequest?.budget || "Flexible Budget";
+
+    const baseItem = existingRequest ?? DEFAULT_CONSUMER_REQUESTS[0];
+    const updatedItem: ConsumerRequestItem = {
+      ...baseItem,
+      id: baseItem.id,
+      code: baseItem.code,
+      title,
+      category: effectiveCategory,
+      description,
+      budgetMin: formValues.budgetMin,
+      budgetMax: formValues.budgetMax,
+      budget: formattedBudget,
+      budgetRangeLabel: formattedBudget,
+      timeline: formValues.timeline || baseItem.timeline,
+      location: formValues.location.trim() || baseItem.location,
+      addressFull: formValues.location.trim() || baseItem.addressFull,
+      photos: formValues.photos,
+      photosCount: formValues.photos.length,
+    };
+
     try {
       const updated = await updateRequestMutation({
         id: requestId,
-        values: formValues,
+        values: {
+          ...formValues,
+          category: effectiveCategory,
+        },
       }).unwrap();
-      dispatch(updateRequestItem(updated));
+      dispatch(
+        updateRequestItem({
+          ...updatedItem,
+          ...updated,
+          photos: formValues.photos,
+          photosCount: formValues.photos.length,
+        })
+      );
     } catch {
-      // Fallback simulated update
+      dispatch(updateRequestItem(updatedItem));
     }
+
     toast.success("Request changes saved successfully.");
     router.push(`/requests/${encodeURIComponent(requestId)}`);
   };

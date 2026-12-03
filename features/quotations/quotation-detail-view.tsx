@@ -24,6 +24,7 @@ import {
   AcceptQuotationModal,
   RejectQuotationModal,
 } from "@/components/modals/quotation-modals";
+import { ReceiptModal } from "@/components/modals/receipt-modal";
 import { DashboardTopBarSlot } from "@/providers/dashboard-top-bar-context";
 import { QuotationDetailTopBar } from "@/components/layouts/top-bars/quotations/quotation-detail-top-bar";
 import { ProfessionalQuotationDetailTopBar } from "@/components/layouts/top-bars/quotations/professional-quotations-top-bar";
@@ -46,6 +47,8 @@ function ConsumerQuotationDetailView({
     quotation,
     isUpdated,
     canManage,
+    selectedRevision,
+    receiptData,
     acceptModalOpen,
     setAcceptModalOpen,
     rejectModalOpen,
@@ -58,10 +61,12 @@ function ConsumerQuotationDetailView({
     handleRestoreQuote,
     handleGoToOrder,
     handleViewReceipt,
+    handleCloseReceipt,
     handleMessageArtisan,
     handleViewOriginalRequest,
     handleViewProfile,
     handleSelectRevision,
+    handleClearSelectedRevision,
   } = useQuotationDetailService(quotationId);
 
   return (
@@ -134,6 +139,8 @@ function ConsumerQuotationDetailView({
         ) : (
           <QuotationDetailWorkspace
             quotation={quotation}
+            selectedRevision={selectedRevision}
+            onClearSelectedRevision={handleClearSelectedRevision}
             onViewOriginalRequest={handleViewOriginalRequest}
             onRejectQuote={() => setRejectModalOpen(true)}
             onViewProfile={handleViewProfile}
@@ -141,6 +148,12 @@ function ConsumerQuotationDetailView({
           />
         )}
       </div>
+
+      <ReceiptModal
+        isOpen={Boolean(receiptData)}
+        receipt={receiptData}
+        onClose={handleCloseReceipt}
+      />
 
       <AcceptQuotationModal
         isOpen={acceptModalOpen}

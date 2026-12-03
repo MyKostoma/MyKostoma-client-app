@@ -8,6 +8,7 @@ import { OrderCompletionWorkspace } from "@/components/orders/order-completion-w
 import { ProOrderDetailWorkspace } from "@/components/orders/professional/pro-order-detail-workspace";
 import { ProOrderEscrowStatus } from "@/components/orders/professional/pro-order-escrow-status";
 import { ReleaseMilestoneModal } from "@/components/modals/order-modals";
+import { ReceiptModal } from "@/components/modals/receipt-modal";
 import { DashboardTopBarSlot } from "@/providers/dashboard-top-bar-context";
 import { OrderDetailTopBar } from "@/components/layouts/top-bars/orders/order-detail-top-bar";
 import { ProfessionalOrderSubpageTopBar } from "@/components/layouts/top-bars/orders/professional-orders-top-bar";
@@ -35,6 +36,8 @@ function ConsumerOrderDetailView({
     activeMode,
     releaseModalOpen,
     setReleaseModalOpen,
+    receiptData,
+    handleCloseReceipt,
     handleBackToOrders,
     handleMessagePro,
     handleManageOrder,
@@ -47,6 +50,7 @@ function ConsumerOrderDetailView({
     handleViewProjectSpecs,
     handleEscrowFaq,
     handleViewReceipt,
+    handleReorderService,
     handleConfirmRelease,
   } = useOrderDetailService(orderId, initialMode);
 
@@ -151,6 +155,7 @@ function ConsumerOrderDetailView({
             onRaiseConcern={handleDisputeOrder}
             onLeaveReview={handleLeaveReview}
             onViewReceipt={handleViewReceipt}
+            onReorderService={handleReorderService}
             onDisputeResolution={handleDisputeOrder}
             onViewHistory={handleViewPaymentHistory}
           />
@@ -166,6 +171,12 @@ function ConsumerOrderDetailView({
         releaseAmount={nextMilestone.amount}
         onClose={() => setReleaseModalOpen(false)}
         onConfirmRelease={handleConfirmRelease}
+      />
+
+      <ReceiptModal
+        isOpen={Boolean(receiptData)}
+        receipt={receiptData}
+        onClose={handleCloseReceipt}
       />
     </>
   );

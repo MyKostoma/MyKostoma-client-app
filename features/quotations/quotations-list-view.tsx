@@ -11,6 +11,7 @@ import {
   QuotationsFilterTabs,
   type QuotationTabOption,
 } from "@/components/quotations/quotations-filter-tabs";
+import { QuotationsFilterPanel } from "@/components/quotations/quotations-filter-panel";
 import { ProQuotationsTable } from "@/components/quotations/professional/pro-quotations-table";
 import { ProQuotationsKpiStrip } from "@/components/quotations/professional/pro-quotations-kpi-strip";
 import {
@@ -45,13 +46,21 @@ const PROFESSIONAL_QUOTATION_TABS: QuotationTabOption<ProfessionalQuotationTabFi
 
 function ConsumerQuotationsListView({
   initialQuotations,
-  totalCountLabel = "12 TOTAL",
+  totalCountLabel,
 }: QuotationsListViewProps) {
   const {
+    quotationsCount,
     activeTab,
     setActiveTab,
     searchQuery,
     setSearchQuery,
+    filters,
+    requestTitleOptions,
+    activeFiltersCount,
+    isFilterOpen,
+    setIsFilterOpen,
+    handleUpdateFilters,
+    handleResetFilters,
     comparedIds,
     filteredQuotations,
     acceptingQuote,
@@ -69,14 +78,18 @@ function ConsumerQuotationsListView({
     handlePromoteRequest,
   } = useQuotationsListService(initialQuotations);
 
+  const resolvedTotalLabel = totalCountLabel ?? `${quotationsCount} TOTAL`;
+
   return (
     <>
       <DashboardTopBarSlot>
         <QuotationsListTopBar
-          totalCountLabel={totalCountLabel}
+          totalCountLabel={resolvedTotalLabel}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           onToggleFilters={handleToggleFilters}
+          isFilterOpen={isFilterOpen}
+          activeFiltersCount={activeFiltersCount}
         />
       </DashboardTopBarSlot>
 
@@ -93,13 +106,18 @@ function ConsumerQuotationsListView({
 
           <Button
             type="button"
-            variant="outline"
+            variant={isFilterOpen || activeFiltersCount > 0 ? "default" : "outline"}
             size="sm"
             onClick={handleToggleFilters}
             leadingIcon={<SlidersHorizontal className="size-3.5" />}
             className="h-9 px-3.5 rounded-lg text-xs font-semibold shrink-0"
           >
-            Filters
+            <span>Filters</span>
+            {activeFiltersCount > 0 && (
+              <span className="ml-1.5 px-1.5 py-0.2 rounded-full bg-primary-foreground/20 text-[10px] font-bold">
+                {activeFiltersCount}
+              </span>
+            )}
           </Button>
         </div>
 
@@ -107,6 +125,16 @@ function ConsumerQuotationsListView({
           activeTab={activeTab}
           onTabChange={setActiveTab}
           comparisonCount={comparedIds.length}
+        />
+
+        <QuotationsFilterPanel
+          isOpen={isFilterOpen}
+          filters={filters}
+          requestOptions={requestTitleOptions}
+          activeCount={activeFiltersCount}
+          onChange={handleUpdateFilters}
+          onReset={handleResetFilters}
+          onClose={() => setIsFilterOpen(false)}
         />
 
         {filteredQuotations.length === 0 ? (

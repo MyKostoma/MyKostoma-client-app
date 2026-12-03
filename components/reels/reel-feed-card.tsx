@@ -288,9 +288,9 @@ export function ReelFeedCard({
   }, [isPlaying, reel.durationSeconds, reel.videoUrl]);
 
   return (
-    <article className="flex items-end justify-center gap-4 w-full">
+    <article className="flex items-end justify-center gap-3 sm:gap-4 w-full h-full">
       {/* Vertical 9:16 Video Card */}
-      <div className="relative w-full max-w-[400px] sm:max-w-[380px] aspect-9/16 rounded-2xl shadow-lg group select-none">
+      <div className="relative h-full max-h-[680px] aspect-9/16 w-auto max-w-full rounded-2xl shadow-lg group select-none">
         {/* Clipped Media Container */}
         <div className="absolute inset-0 rounded-2xl overflow-hidden bg-black border border-border">
           {/* Top Playback Progress Bar */}

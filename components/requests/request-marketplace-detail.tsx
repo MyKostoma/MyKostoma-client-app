@@ -52,14 +52,19 @@ export function RequestMarketplaceDetail({
       <header className="w-full bg-card border-b border-border sticky top-0 z-30">
         <div className="container  px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4">
           <Link
-            href="/requests"
+            href="/"
             className="inline-flex items-center transition-opacity hover:opacity-90"
-            aria-label="MyKostoma Requests"
+            aria-label="MyKostoma Home"
           >
             <img
               src="/mykostoma_full_logo.png"
               alt="MyKostoma"
-              className="h-7 sm:h-8 w-auto object-contain select-none"
+              className="h-7 sm:h-8 w-auto object-contain dark:hidden select-none"
+            />
+            <img
+              src="/mykostoma_full_logo_white.png"
+              alt="MyKostoma"
+              className="h-7 sm:h-8 w-auto object-contain hidden dark:block select-none"
             />
           </Link>
 

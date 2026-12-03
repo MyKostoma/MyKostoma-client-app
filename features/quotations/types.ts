@@ -1,4 +1,5 @@
 import type {
+  QuotationFiltersState,
   QuotationItem,
   QuotationRevisionFormValues,
   QuotationStatus,
@@ -15,6 +16,7 @@ import type {
 } from "@/components/quotations/types";
 
 export type {
+  QuotationFiltersState,
   QuotationItem,
   QuotationRevisionFormValues,
   QuotationStatus,

@@ -1,14 +1,16 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState, type DragEvent } from "react";
 import {
   CheckCircle2,
-  FileQuestion,
   MessageSquare,
   Plus,
+  RotateCcw,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { FallbackImage } from "@/components/ui/fallback-image";
 import {
   Input,
   Label,
@@ -30,6 +32,7 @@ export const REQUEST_CATEGORY_OPTIONS: SelectOption[] = [
   { value: "HVAC & Cooling", label: "HVAC & Cooling" },
   { value: "Painting & Finishes", label: "Painting & Finishes" },
   { value: "Cleaning Services", label: "Cleaning Services" },
+  { value: "Others", label: "Others" },
 ];
 
 export const REQUEST_TIMELINE_OPTIONS: SelectOption[] = [
@@ -45,6 +48,7 @@ export const REQUEST_TIMELINE_OPTIONS: SelectOption[] = [
 export interface RequestFormProps {
   mode: "create" | "edit";
   values: RequestFormValues;
+  reorderBannerText?: string;
   onChange: (nextValues: RequestFormValues) => void;
   onCancel: () => void;
   onSubmit: () => void;
@@ -54,6 +58,7 @@ export interface RequestFormProps {
 export function RequestForm({
   mode,
   values,
+  reorderBannerText,
   onChange,
   onCancel,
   onSubmit,
@@ -61,6 +66,7 @@ export function RequestForm({
 }: RequestFormProps) {
   const isCreate = mode === "create";
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   const updateField = <K extends keyof RequestFormValues>(
     field: K,
@@ -74,8 +80,65 @@ export function RequestForm({
 
   const handleFilesSelected = (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
-    const newNames = Array.from(fileList).map((f) => f.name);
-    updateField("photos", [...values.photos, ...newNames]);
+
+    const files = Array.from(fileList);
+    const remainingSlots = Math.max(0, 6 - values.photos.length);
+    if (remainingSlots === 0) {
+      toast.error("You can attach up to 6 photos per request.");
+      return;
+    }
+
+    const accepted = files.slice(0, remainingSlots).filter((file) => {
+      if (!file.type.startsWith("image/")) {
+        toast.error(`${file.name} is not an image file.`);
+        return false;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error(`${file.name} exceeds the 10 MB size limit.`);
+        return false;
+      }
+      return true;
+    });
+
+    if (accepted.length === 0) return;
+
+    Promise.all(
+      accepted.map(
+        (file) =>
+          new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              resolve(typeof reader.result === "string" ? reader.result : "");
+            };
+            reader.onerror = () => resolve("");
+            reader.readAsDataURL(file);
+          })
+      )
+    ).then((urls) => {
+      const validUrls = urls.filter(Boolean);
+      if (validUrls.length > 0) {
+        updateField("photos", [...values.photos, ...validUrls]);
+      }
+    });
+  };
+
+  const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    handleFilesSelected(e.dataTransfer.files);
   };
 
   const handleRemovePhoto = (index: number) => {
@@ -87,6 +150,17 @@ export function RequestForm({
 
   return (
     <div className={cn("w-full max-w-3xl mx-auto space-y-5", className)}>
+      {reorderBannerText && (
+        <div className="rounded-2xl border border-primary/25 bg-primary/5 p-4 flex items-center gap-3 text-xs">
+          <div className="size-8 rounded-full bg-primary/15 text-primary flex items-center justify-center shrink-0">
+            <RotateCcw className="size-4" />
+          </div>
+          <p className="text-foreground font-medium leading-relaxed">
+            {reorderBannerText}
+          </p>
+        </div>
+      )}
+
       {/* Main Form Card */}
       <form
         onSubmit={(e) => {
@@ -125,19 +199,42 @@ export function RequestForm({
           )}
         </div>
 
-        {/* 2. Category */}
-        <div>
-          <Label htmlFor="request-category" required={isCreate}>
-            Category
-          </Label>
-          <Select
-            id="request-category"
-            options={REQUEST_CATEGORY_OPTIONS}
-            value={values.category}
-            onChange={(val) => updateField("category", val)}
-            placeholder="Select a category"
-            className="h-10.5 text-xs sm:text-sm"
-          />
+        {/* 2. Category (+ Custom Category if "Others") */}
+        <div className="space-y-3">
+          <div>
+            <Label htmlFor="request-category" required={isCreate}>
+              Category
+            </Label>
+            <Select
+              id="request-category"
+              options={REQUEST_CATEGORY_OPTIONS}
+              value={values.category}
+              onChange={(val) =>
+                onChange({
+                  ...values,
+                  category: val,
+                  customCategory: val === "Others" ? values.customCategory ?? "" : "",
+                })
+              }
+              placeholder="Select a category"
+              className="h-10.5 text-xs sm:text-sm"
+            />
+          </div>
+
+          {values.category === "Others" && (
+            <div>
+              <Label htmlFor="request-custom-category" required>
+                Specify Category
+              </Label>
+              <Input
+                id="request-custom-category"
+                value={values.customCategory ?? ""}
+                onChange={(e) => updateField("customCategory", e.target.value)}
+                placeholder="Enter your custom service category (e.g. Solar Installation)"
+                className="h-10.5 text-xs sm:text-sm"
+              />
+            </div>
+          )}
         </div>
 
         {/* 3. Description */}
@@ -169,17 +266,14 @@ export function RequestForm({
                     ₦
                   </span>
                 }
-                className={cn(
-                  "h-10.5 text-xs sm:text-sm",
-                  !isCreate && "text-center"
-                )}
+                className="h-10.5 text-xs sm:text-sm"
               />
               <span className="text-muted-foreground select-none shrink-0">
                 —
               </span>
               <Input
                 id="request-budget-max"
-                 aria-label="Maximum budget"
+                aria-label="Maximum budget"
                 value={values.budgetMax}
                 onChange={(e) => updateField("budgetMax", e.target.value)}
                 placeholder="Max"
@@ -188,10 +282,7 @@ export function RequestForm({
                     ₦
                   </span>
                 }
-                className={cn(
-                  "h-10.5 text-xs sm:text-sm",
-                  !isCreate && "text-center"
-                )}
+                className="h-10.5 text-xs sm:text-sm"
               />
             </div>
           </div>
@@ -220,36 +311,44 @@ export function RequestForm({
             leadingIcon={
               <CheckCircle2 className="size-3.5 text-muted-foreground/80" />
             }
-            className={cn(
-              "h-10.5 text-xs sm:text-sm",
-              !isCreate && "text-center"
-            )}
+            className="h-10.5 text-xs sm:text-sm"
           />
         </div>
 
-        {/* 6. Photos (Attach Photos in Create Mode / Current Photos in Edit Mode) */}
-        <div>
+        {/* 6. Photos (Real Image Previews in Create & Edit Mode) */}
+        <div className="space-y-3">
           <input
             ref={fileInputRef}
             type="file"
-            accept=".png,.jpg,.jpeg"
+            accept="image/png,image/jpeg,image/webp,image/*"
             multiple
             className="hidden"
-            onChange={(e) => handleFilesSelected(e.target.files)}
+            onChange={(e) => {
+              handleFilesSelected(e.target.files);
+              e.target.value = "";
+            }}
           />
+
+          <Label>
+            {isCreate ? "Attach Photos" : "Current Photos"}{" "}
+            <span className="text-muted-foreground font-normal ml-0.5">
+              ({values.photos.length}/6)
+            </span>
+          </Label>
 
           {isCreate ? (
             <>
-              <Label>
-                Attach Photos{" "}
-                <span className="text-muted-foreground font-normal ml-0.5">
-                  (Optional)
-                </span>
-              </Label>
-
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="rounded-xl border-2 border-dashed border-border bg-secondary/30 hover:bg-secondary/55 hover:border-primary/40 p-8 flex flex-col items-center justify-center text-center transition-all cursor-pointer select-none"
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={cn(
+                  "rounded-xl border-2 border-dashed p-8 flex flex-col items-center justify-center text-center transition-all cursor-pointer select-none",
+                  isDragging
+                    ? "border-primary bg-primary/5"
+                    : "border-border bg-secondary/30 hover:bg-secondary/55 hover:border-primary/40"
+                )}
               >
                 <div className="size-10 rounded-full bg-card border border-border text-muted-foreground flex items-center justify-center mb-3 shadow-2xs">
                   <Plus className="size-5" />
@@ -258,62 +357,80 @@ export function RequestForm({
                   Click to upload or drag and drop
                 </p>
                 <p className="text-[11px] text-muted-foreground mt-1">
-                  PNG, JPG up to 10MB
+                  PNG, JPG, WEBP up to 10MB
                 </p>
               </div>
 
               {values.photos.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2.5 mt-3">
+                <div className="flex flex-wrap items-center gap-3.5 pt-1">
                   {values.photos.map((photo, idx) => (
-                    <span
-                      key={`${photo}-${idx}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-xs font-medium text-foreground"
+                    <div
+                      key={`${photo.slice(0, 32)}-${idx}`}
+                      className="relative size-20 sm:size-22 rounded-xl overflow-hidden border border-border bg-secondary/50 shadow-2xs"
                     >
-                      <span className="truncate max-w-36">{photo}</span>
+                      <FallbackImage
+                        src={photo}
+                        alt={`Attached photo ${idx + 1}`}
+                        fallbackType="general"
+                        className="w-full h-full object-cover"
+                      />
                       <button
                         type="button"
                         onClick={() => handleRemovePhoto(idx)}
-                        aria-label={`Remove ${photo}`}
-                        className="text-muted-foreground hover:text-error cursor-pointer"
+                        aria-label={`Remove photo ${idx + 1}`}
+                        className="absolute top-1 right-1 size-5 rounded-full bg-error text-error-foreground flex items-center justify-center shadow-xs hover:bg-destructive-hover transition-colors cursor-pointer"
                       >
-                        <X className="size-3.5" />
+                        <X className="size-3 stroke-[2.5]" />
                       </button>
-                    </span>
+                    </div>
                   ))}
                 </div>
               )}
             </>
           ) : (
-            <>
-              <Label>Current Photos</Label>
-              <div className="flex flex-wrap items-center gap-3.5 pt-1">
-                {values.photos.map((photo, idx) => (
-                  <div
-                    key={`${photo}-${idx}`}
-                    className="relative size-18 sm:size-20 rounded-xl bg-secondary/70 border border-border flex items-center justify-center text-muted-foreground"
-                  >
-                    <FileQuestion className="size-5" />
-                    <button
-                      type="button"
-                      onClick={() => handleRemovePhoto(idx)}
-                      aria-label={`Remove photo ${idx + 1}`}
-                      className="absolute -top-1.5 -right-1.5 size-4.5 rounded-full bg-error text-error-foreground flex items-center justify-center shadow-xs hover:bg-destructive-hover transition-colors cursor-pointer"
-                    >
-                      <X className="size-2.5 stroke-[3]" />
-                    </button>
-                  </div>
-                ))}
-
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  aria-label="Add photo"
-                  className="size-18 sm:size-20 rounded-xl border-2 border-dashed border-border hover:border-primary/50 bg-card hover:bg-secondary/40 flex items-center justify-center text-muted-foreground transition-colors cursor-pointer"
+            <div
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              className="flex flex-wrap items-center gap-3.5 pt-1"
+            >
+              {values.photos.map((photo, idx) => (
+                <div
+                  key={`${photo.slice(0, 32)}-${idx}`}
+                  className="relative size-20 sm:size-22 rounded-xl overflow-hidden bg-secondary/70 border border-border shadow-2xs"
                 >
-                  <Plus className="size-5" />
-                </button>
-              </div>
-            </>
+                  <FallbackImage
+                    src={photo}
+                    alt={`Request photo ${idx + 1}`}
+                    fallbackType="general"
+                    className="w-full h-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleRemovePhoto(idx)}
+                    aria-label={`Remove photo ${idx + 1}`}
+                    className="absolute top-1 right-1 size-5 rounded-full bg-error text-error-foreground flex items-center justify-center shadow-xs hover:bg-destructive-hover transition-colors cursor-pointer"
+                  >
+                    <X className="size-3 stroke-[2.5]" />
+                  </button>
+                </div>
+              ))}
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Add photo"
+                className={cn(
+                  "size-20 sm:size-22 rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1 text-muted-foreground transition-colors cursor-pointer",
+                  isDragging
+                    ? "border-primary bg-primary/5"
+                    : "border-border hover:border-primary/50 bg-card hover:bg-secondary/40"
+                )}
+              >
+                <Plus className="size-5" />
+                <span className="text-[10px] font-semibold">Add Photo</span>
+              </button>
+            </div>
           )}
         </div>
 

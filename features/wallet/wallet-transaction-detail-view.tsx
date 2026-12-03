@@ -2,6 +2,7 @@
 
 import { WalletTransactionDetailCards } from "@/components/wallet/wallet-transaction-detail-cards";
 import { ProWalletTransactionDetail } from "@/components/wallet/professional/pro-wallet-transaction-detail";
+import { ReceiptModal } from "@/components/modals/receipt-modal";
 import { WalletTopBar } from "@/components/layouts/top-bars/wallet/wallet-top-bar";
 import { ProfessionalWalletTopBar } from "@/components/layouts/top-bars/wallet/professional-wallet-top-bar";
 import { DashboardTopBarSlot } from "@/providers/dashboard-top-bar-context";
@@ -21,6 +22,8 @@ function ConsumerWalletTransactionDetailView({
   const {
     transaction,
     copiedReference,
+    receiptData,
+    handleCloseReceipt,
     handleCopyReference,
     handleDownloadReceipt,
     handleShareDetails,
@@ -49,6 +52,12 @@ function ConsumerWalletTransactionDetailView({
           onContactSupport={handleContactSupport}
         />
       </div>
+
+      <ReceiptModal
+        isOpen={Boolean(receiptData)}
+        receipt={receiptData}
+        onClose={handleCloseReceipt}
+      />
     </>
   );
 }
@@ -59,6 +68,8 @@ export function ProfessionalWalletTransactionDetailView({
   const {
     transaction,
     copiedReference,
+    receiptData,
+    handleCloseReceipt,
     handleCopyReference,
     handleBackToHistory,
     handleDownloadReceipt,
@@ -90,6 +101,12 @@ export function ProfessionalWalletTransactionDetailView({
         onDownloadReceipt={handleDownloadReceipt}
         onContactSupport={handleContactSupport}
         onReportIssue={handleReportIssue}
+      />
+
+      <ReceiptModal
+        isOpen={Boolean(receiptData)}
+        receipt={receiptData}
+        onClose={handleCloseReceipt}
       />
     </>
   );

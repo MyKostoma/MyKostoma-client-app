@@ -1,4 +1,5 @@
 import type {
+  ChatAttachment,
   ChatMessage,
   ConversationAvatarVariant,
   ConversationItem,
@@ -6,6 +7,7 @@ import type {
 } from "@/features/messages/types";
 
 export type {
+  ChatAttachment,
   ChatMessage,
   ConversationAvatarVariant,
   ConversationItem,
@@ -46,7 +48,11 @@ export interface ChatThreadHeaderProps {
   onBackToList?: () => void;
   onAudioCall?: () => void;
   onVideoCall?: () => void;
-  onMoreOptions?: () => void;
+  onToggleSearch?: () => void;
+  onViewProfile?: () => void;
+  onToggleMute?: () => void;
+  onClearHistory?: () => void;
+  onToggleBlock?: () => void;
 }
 
 export interface ChatMessageBubbleProps {
@@ -55,22 +61,37 @@ export interface ChatMessageBubbleProps {
   participantInitials: string;
   participantAvatarVariant: ConversationAvatarVariant;
   participantAvatarUrl?: string;
+  highlightQuery?: string;
 }
 
 export interface ChatComposerProps {
-  onSendMessage: (text: string) => void;
+  draftText: string;
+  onDraftChange: (text: string) => void;
+  focusTrigger?: number;
+  onSendMessage: (text: string, attachments?: ChatAttachment[]) => void;
   onRequestQuote: () => void;
   onScheduleVisit: () => void;
   disabled?: boolean;
+  isBlocked?: boolean;
+  onUnblock?: () => void;
 }
 
 export interface ChatThreadPaneProps {
   conversation: ConversationItem;
   groupedMessages: GroupedChatMessages[];
+  draftText: string;
+  onDraftChange: (text: string) => void;
+  composerFocusTrigger?: number;
   onBackToList?: () => void;
-  onSendMessage: (text: string) => void;
+  onSendMessage: (text: string, attachments?: ChatAttachment[]) => void;
   onRequestQuote: () => void;
   onScheduleVisit: () => void;
+  onAudioCall?: () => void;
+  onVideoCall?: () => void;
+  onViewProfile?: () => void;
+  onToggleMute?: () => void;
+  onClearHistory?: () => void;
+  onToggleBlock?: () => void;
   className?: string;
 }
 
@@ -87,4 +108,3 @@ export interface MessagesErrorStateProps {
   onContactSupport?: () => void;
   className?: string;
 }
-

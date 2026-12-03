@@ -55,6 +55,7 @@ export interface ConsumerRequestItem {
   description: string;
   extraDescription?: string;
   photosCount?: number;
+  photos?: string[];
   quotes: RequestQuoteItem[];
   marketplaceQuotes?: RequestQuoteItem[];
   closedDateLabel?: string;
@@ -63,6 +64,7 @@ export interface ConsumerRequestItem {
 export interface RequestFormValues {
   title: string;
   category: string;
+  customCategory?: string;
   description: string;
   budgetMin: string;
   budgetMax: string;

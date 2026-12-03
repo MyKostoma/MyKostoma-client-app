@@ -187,6 +187,8 @@ export function QuotationRejectedState({
 
 export interface QuotationDetailWorkspaceProps {
   quotation: QuotationItem;
+  selectedRevision?: QuotationRevisionEntry | null;
+  onClearSelectedRevision?: () => void;
   onViewOriginalRequest: () => void;
   onRejectQuote: () => void;
   onViewProfile?: () => void;
@@ -195,12 +197,21 @@ export interface QuotationDetailWorkspaceProps {
 
 export function QuotationDetailWorkspace({
   quotation,
+  selectedRevision = null,
+  onClearSelectedRevision,
   onViewOriginalRequest,
   onRejectQuote,
   onViewProfile,
   onSelectRevision,
 }: QuotationDetailWorkspaceProps) {
   const isUpdated = quotation.status === "updated";
+  const displayedBreakdown =
+    selectedRevision?.breakdown ?? quotation.breakdown;
+  const displayedTotalAmount =
+    selectedRevision?.amount ?? quotation.totalAmount;
+  const displayedMessage = selectedRevision
+    ? selectedRevision.note
+    : quotation.message;
   const initials = quotation.providerName
     .split(" ")
     .map((n) => n[0])
@@ -271,29 +282,60 @@ export function QuotationDetailWorkspace({
           <div className="border-t border-border/70 pt-4 space-y-2">
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                {isUpdated ? "Latest Update Note" : "Professional Message"}
+                {selectedRevision
+                  ? `Snapshot Note (${selectedRevision.versionLabel})`
+                  : isUpdated
+                    ? "Latest Update Note"
+                    : "Professional Message"}
               </span>
-              {isUpdated && quotation.versionBadge && (
+              {(selectedRevision?.versionBadge ||
+                (isUpdated && quotation.versionBadge)) && (
                 <span className="px-2 py-0.5 rounded bg-secondary text-foreground text-[10px] font-bold">
-                  {quotation.versionBadge}
+                  {selectedRevision?.versionBadge || quotation.versionBadge}
                 </span>
               )}
             </div>
 
             <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              {quotation.message}
+              {displayedMessage}
             </p>
           </div>
         </div>
 
+        {selectedRevision && (
+          <div className="rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs">
+              <p className="font-bold text-foreground">
+                Viewing {selectedRevision.versionLabel}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Historical snapshot from {selectedRevision.dateLabel}
+              </p>
+            </div>
+            {onClearSelectedRevision && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onClearSelectedRevision}
+                className="h-8 px-3 rounded-lg text-xs font-semibold"
+              >
+                Return to Latest
+              </Button>
+            )}
+          </div>
+        )}
+
         <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-2xs space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm sm:text-base font-bold text-foreground tracking-tight">
-              {isUpdated
-                ? "Latest Quotation Breakdown"
-                : "Quotation Breakdown"}
+              {selectedRevision
+                ? `${selectedRevision.versionLabel} Breakdown`
+                : isUpdated
+                  ? "Latest Quotation Breakdown"
+                  : "Quotation Breakdown"}
             </h3>
-            {isUpdated && (
+            {isUpdated && !selectedRevision && (
               <span className="text-[11px] text-muted-foreground">
                 Compared to previous version
               </span>
@@ -301,7 +343,7 @@ export function QuotationDetailWorkspace({
           </div>
 
           <div className="divide-y divide-border/60">
-            {quotation.breakdown.map((item) => (
+            {displayedBreakdown.map((item) => (
               <div
                 key={item.id}
                 className="py-3 flex items-center justify-between gap-3 text-xs sm:text-sm"
@@ -309,7 +351,7 @@ export function QuotationDetailWorkspace({
                 <span className="text-muted-foreground">{item.label}</span>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  {item.previousAmount && (
+                  {!selectedRevision && item.previousAmount && (
                     <span className="text-xs text-muted-foreground line-through">
                       {item.previousAmount}
                     </span>
@@ -317,7 +359,7 @@ export function QuotationDetailWorkspace({
                   <span className="font-semibold text-foreground">
                     {item.amount}
                   </span>
-                  {item.savingsLabel && (
+                  {!selectedRevision && item.savingsLabel && (
                     <span className="px-1.5 py-0.5 rounded bg-success-bg text-success text-[10px] font-bold">
                       {item.savingsLabel}
                     </span>
@@ -332,7 +374,7 @@ export function QuotationDetailWorkspace({
               <p className="text-xs sm:text-sm font-bold text-foreground">
                 Total Quote Amount
               </p>
-              {quotation.totalSavingsNote && (
+              {!selectedRevision && quotation.totalSavingsNote && (
                 <p className="text-[11px] font-medium text-success mt-0.5">
                   {quotation.totalSavingsNote}
                 </p>
@@ -341,9 +383,9 @@ export function QuotationDetailWorkspace({
 
             <div className="text-right">
               <p className="text-lg sm:text-xl font-extrabold text-foreground tracking-tight">
-                {quotation.totalAmount}
+                {displayedTotalAmount}
               </p>
-              {quotation.previousTotalAmount && (
+              {!selectedRevision && quotation.previousTotalAmount && (
                 <p className="text-[10px] text-muted-foreground line-through">
                   Prev: {quotation.previousTotalAmount}
                 </p>
@@ -361,6 +403,9 @@ export function QuotationDetailWorkspace({
             <div className="space-y-4">
               {quotation.revisions.map((rev, index) => {
                 const isLast = index === (quotation.revisions?.length ?? 0) - 1;
+                const isSelectedRev = selectedRevision?.id === rev.id;
+                const isCurrentlyDisplayed =
+                  isSelectedRev || (!selectedRevision && rev.isLatest);
                 return (
                   <div key={rev.id} className="relative flex gap-3.5">
                     {!isLast && (
@@ -374,26 +419,33 @@ export function QuotationDetailWorkspace({
                       aria-hidden="true"
                       className={cn(
                         "size-3 rounded-full mt-1 shrink-0 ring-4 ring-card",
-                        rev.isLatest ? "bg-primary" : "bg-border"
+                        isCurrentlyDisplayed ? "bg-primary" : "bg-border"
                       )}
                     />
 
                     <div className="flex-1 min-w-0 pb-2 space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <p
-                          className={cn(
-                            "text-xs sm:text-sm font-bold",
-                            rev.isLatest
-                              ? "text-foreground"
-                              : "text-muted-foreground"
+                        <div className="flex items-center gap-2 min-w-0">
+                          <p
+                            className={cn(
+                              "text-xs sm:text-sm font-bold",
+                              isCurrentlyDisplayed
+                                ? "text-foreground"
+                                : "text-muted-foreground"
+                            )}
+                          >
+                            {rev.versionLabel}
+                          </p>
+                          {isSelectedRev && (
+                            <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-bold">
+                              Currently Viewing
+                            </span>
                           )}
-                        >
-                          {rev.versionLabel}
-                        </p>
+                        </div>
                         <span
                           className={cn(
                             "text-xs sm:text-sm font-bold shrink-0",
-                            rev.isLatest
+                            isCurrentlyDisplayed
                               ? "text-foreground"
                               : "text-muted-foreground"
                           )}
@@ -410,14 +462,26 @@ export function QuotationDetailWorkspace({
                         {rev.note}
                       </p>
 
-                      {!rev.isLatest && onSelectRevision && (
-                        <button
-                          type="button"
-                          onClick={() => onSelectRevision(rev)}
-                          className="text-[11px] font-semibold text-foreground underline underline-offset-2 hover:text-primary transition-colors cursor-pointer pt-0.5"
-                        >
-                          View this version
-                        </button>
+                      {onSelectRevision && (
+                        <>
+                          {rev.isLatest && selectedRevision ? (
+                            <button
+                              type="button"
+                              onClick={onClearSelectedRevision}
+                              className="text-[11px] font-semibold text-primary underline underline-offset-2 hover:text-primary-hover transition-colors cursor-pointer pt-0.5"
+                            >
+                              Switch to Latest Version
+                            </button>
+                          ) : !rev.isLatest && !isSelectedRev ? (
+                            <button
+                              type="button"
+                              onClick={() => onSelectRevision(rev)}
+                              className="text-[11px] font-semibold text-foreground underline underline-offset-2 hover:text-primary transition-colors cursor-pointer pt-0.5"
+                            >
+                              View this version
+                            </button>
+                          ) : null}
+                        </>
                       )}
                     </div>
                   </div>

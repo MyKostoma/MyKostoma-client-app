@@ -9,6 +9,7 @@ export const DEFAULT_QUOTATIONS: QuotationItem[] = [
     id: "QT-8821-A",
     code: "QT-8821-A",
     status: "pending",
+    providerId: "apex-interiors-nig-ltd",
     providerName: "Apex Interiors Nig. Ltd.",
     providerContactName: "Sarah Jenkins",
     providerRole: "Interior Architect",
@@ -54,6 +55,7 @@ export const DEFAULT_QUOTATIONS: QuotationItem[] = [
     code: "QT-8821-B",
     status: "updated",
     versionBadge: "v3.0",
+    providerId: "lekki-builders-hub",
     providerName: "Lekki Builders Hub",
     providerContactName: "Marcus Webb",
     providerRole: "Lead Contractor",
@@ -108,6 +110,25 @@ export const DEFAULT_QUOTATIONS: QuotationItem[] = [
         amount: "₦3,800,000",
         note: "Materials updated to Quartz option. Duration reduced to 10 days.",
         isLatest: true,
+        breakdown: [
+          {
+            id: "b-3-1",
+            label: "Design & Consultation",
+            amount: "₦850,000",
+          },
+          {
+            id: "b-3-2",
+            label: "Materials & Fixtures",
+            amount: "₦1,950,000",
+            previousAmount: "₦2,400,000",
+            savingsLabel: "-₦450,000",
+          },
+          {
+            id: "b-3-3",
+            label: "Labor & Installation",
+            amount: "₦1,000,000",
+          },
+        ],
       },
       {
         id: "rev-2",
@@ -116,6 +137,23 @@ export const DEFAULT_QUOTATIONS: QuotationItem[] = [
         dateLabel: "Oct 16, 2026 • 09:15 AM",
         amount: "₦4,250,000",
         note: "Added premium marble finish and custom hardware.",
+        breakdown: [
+          {
+            id: "b-2-1",
+            label: "Design & Consultation",
+            amount: "₦850,000",
+          },
+          {
+            id: "b-2-2",
+            label: "Premium Marble & Custom Hardware",
+            amount: "₦2,400,000",
+          },
+          {
+            id: "b-2-3",
+            label: "Labor & Installation",
+            amount: "₦1,000,000",
+          },
+        ],
       },
       {
         id: "rev-1",
@@ -124,6 +162,23 @@ export const DEFAULT_QUOTATIONS: QuotationItem[] = [
         dateLabel: "Oct 14, 2026 • 02:45 PM",
         amount: "₦3,500,000",
         note: "Initial proposal based on standard kitchen layout.",
+        breakdown: [
+          {
+            id: "b-1-1",
+            label: "Initial Layout & Site Survey",
+            amount: "₦650,000",
+          },
+          {
+            id: "b-1-2",
+            label: "Standard Cabinetry & Fittings",
+            amount: "₦1,950,000",
+          },
+          {
+            id: "b-1-3",
+            label: "Standard Installation Labor",
+            amount: "₦900,000",
+          },
+        ],
       },
     ],
   },
@@ -131,6 +186,7 @@ export const DEFAULT_QUOTATIONS: QuotationItem[] = [
     id: "QT-8821-C",
     code: "QT-8821-C",
     status: "rejected",
+    providerId: "naijafix-services",
     providerName: "NaijaFix Services",
     providerContactName: "Emeka Obi",
     providerRole: "Civil & Structural Artisan",
@@ -176,6 +232,7 @@ export const DEFAULT_QUOTATIONS: QuotationItem[] = [
     id: "QT-8821-D",
     code: "QT-8821-D",
     status: "pending",
+    providerId: "oga-interiors-studio",
     providerName: "Oga Interiors Studio",
     providerContactName: "Tunde Bakare",
     providerRole: "Luxury Interior Specialist",
@@ -220,6 +277,7 @@ export const DEFAULT_QUOTATIONS: QuotationItem[] = [
     id: "QT-8821-E",
     code: "QT-8821-E",
     status: "accepted",
+    providerId: "adekunle-sons-construction",
     providerName: "Adekunle & Sons Construction Ltd.",
     providerContactName: "Adekunle Gold",
     providerRole: "Contractor",

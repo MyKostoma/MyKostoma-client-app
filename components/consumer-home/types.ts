@@ -49,3 +49,9 @@ export interface ConsumerHeroBannerProps
   onPrimaryClick?: () => void;
   onSecondaryClick?: () => void;
 }
+
+export interface HowItWorksSectionProps
+  extends React.HTMLAttributes<HTMLElement> {
+  onPostRequest?: () => void;
+  onBrowsePros?: () => void;
+}

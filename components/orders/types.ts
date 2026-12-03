@@ -148,6 +148,13 @@ export interface OrderStatusWorkspaceProps {
   onEscrowFaq: () => void;
 }
 
+export interface OrdersFiltersState {
+  sortBy: "newest" | "amount-asc" | "amount-desc";
+  minAmount: string;
+  maxAmount: string;
+  serviceArea: string;
+}
+
 export interface OrderCompletionWorkspaceProps {
   order: ConsumerOrderItem;
   completedReferenceOrder?: ConsumerOrderItem;
@@ -156,6 +163,7 @@ export interface OrderCompletionWorkspaceProps {
   onRaiseConcern: () => void;
   onLeaveReview: () => void;
   onViewReceipt: () => void;
+  onReorderService?: () => void;
   onDisputeResolution: () => void;
   onViewHistory: () => void;
 }

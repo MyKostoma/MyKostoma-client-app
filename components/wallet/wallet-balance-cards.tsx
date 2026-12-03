@@ -79,7 +79,7 @@ export function WalletBalanceCards({
               <p className="text-[8px] sm:text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
                 {card.label}
               </p>
-              <p className="text-lg sm:text-2xl font-extrabold text-foreground tracking-tight line-clamp">
+              <p className="text-lg sm:text-2xl font-extrabold text-foreground tracking-tight line-clamp-1">
                 {formatWalletNaira(card.amount)}
               </p>
             </div>

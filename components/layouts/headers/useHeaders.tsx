@@ -11,6 +11,7 @@ import {
   selectGlobalSearchQuery,
   selectNotifications,
   selectUnreadMessagesCount,
+  selectActivePerspective,
   setGlobalSearchQuery,
   setTheme,
   markNotificationAsRead,
@@ -74,6 +75,7 @@ export function useHeaders(options: UseHeadersOptions = {}) {
   const notifications = useAppSelector(selectNotifications);
   const storeUnreadMessagesCount = useAppSelector(selectUnreadMessagesCount);
   const storeSearchQuery = useAppSelector(selectGlobalSearchQuery);
+  const activePerspective = useAppSelector(selectActivePerspective);
 
   const [isDark, setIsDark] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -252,8 +254,9 @@ export function useHeaders(options: UseHeadersOptions = {}) {
   const handleDashboardNavigate = useCallback(() => {
     setDesktopDropdownOpen(false);
     setMobileMenuOpen(false);
-    router.push("/dashboard");
-  }, [router]);
+    const effectiveRole = currentUser?.role || activePerspective || "consumer";
+    router.push(effectiveRole === "professional" ? "/dashboard" : "/requests");
+  }, [activePerspective, currentUser?.role, router]);
 
   const handleProfileNavigate = useCallback(() => {
     setDesktopDropdownOpen(false);

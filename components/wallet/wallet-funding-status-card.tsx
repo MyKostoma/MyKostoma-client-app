@@ -32,11 +32,13 @@ export function WalletFundingStatusCard({
   failureTitle = "Payment Authorization Failed",
   failureMessage = "Unable to process your deposit. Please check your bank details and try again.",
   failureReason = "Transaction Timed Out",
+  isVerifying = false,
+  onVerifyTransferNow,
+  onViewReceipt,
   onBackToWallet,
   onViewTransactions,
   onRetryFunding,
   onContactSupport,
-  onStatusSwitch,
   className,
 }: WalletFundingStatusCardProps) {
   return (
@@ -201,7 +203,7 @@ export function WalletFundingStatusCard({
                   REFERENCE
                 </span>
                 <span className="font-extrabold text-foreground">
-                  REF-0012998822
+                  {reference}
                 </span>
               </div>
               <div className="pt-3 flex items-center justify-between">
@@ -218,7 +220,31 @@ export function WalletFundingStatusCard({
 
         {/* Actions */}
         <div className="space-y-3 pt-1">
-          {status === "failed" ? (
+          {status === "pending" && onVerifyTransferNow ? (
+            <>
+              <Button
+                type="button"
+                variant="default"
+                size="lg"
+                loading={isVerifying}
+                loadingText="Verifying with bank..."
+                onClick={onVerifyTransferNow}
+                trailingIcon={<ArrowRight className="size-4" />}
+                className="w-full h-12 rounded-xl text-xs sm:text-sm font-bold shadow-xs"
+              >
+                Verify Transfer Now
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                onClick={onBackToWallet}
+                className="w-full h-11 rounded-xl text-xs sm:text-sm font-bold"
+              >
+                Back to Wallet
+              </Button>
+            </>
+          ) : status === "failed" ? (
             <Button
               type="button"
               variant="default"
@@ -230,16 +256,29 @@ export function WalletFundingStatusCard({
               Retry Funding
             </Button>
           ) : (
-            <Button
-              type="button"
-              variant="default"
-              size="lg"
-              onClick={onBackToWallet}
-              trailingIcon={<ArrowRight className="size-4" />}
-              className="w-full h-12 rounded-xl text-xs sm:text-sm font-bold shadow-xs"
-            >
-              Back to Wallet
-            </Button>
+            <div className="space-y-2.5">
+              <Button
+                type="button"
+                variant="default"
+                size="lg"
+                onClick={onBackToWallet}
+                trailingIcon={<ArrowRight className="size-4" />}
+                className="w-full h-12 rounded-xl text-xs sm:text-sm font-bold shadow-xs"
+              >
+                Back to Wallet
+              </Button>
+              {status === "success" && onViewReceipt && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  onClick={onViewReceipt}
+                  className="w-full h-11 rounded-xl text-xs sm:text-sm font-bold"
+                >
+                  View Receipt
+                </Button>
+              )}
+            </div>
           )}
 
           <div>

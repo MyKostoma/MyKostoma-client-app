@@ -25,11 +25,13 @@ export function mapHomeCategoriesWithHandlers(
 export function mapFeaturedProfessionalsWithHandlers(
   professionals: FeaturedProItem[],
   onBookPro: (proId: string) => void,
+  onQuickAction?: (proId: string) => void,
   limit = 12
 ): FeaturedProItem[] {
   return professionals.slice(0, limit).map((pro) => ({
     ...pro,
     onBookClick: pro.onBookClick ?? onBookPro,
+    onQuickActionClick: pro.onQuickActionClick ?? onQuickAction,
   }));
 }
 

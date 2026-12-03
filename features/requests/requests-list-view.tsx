@@ -35,11 +35,12 @@ export type { RequestsListViewProps } from "./types";
 
 function ConsumerRequestsListView({
   requests,
-  totalCountLabel = "12 Total",
+  totalCountLabel,
   error = null,
   onRetry,
 }: RequestsListViewProps) {
   const {
+    requestsCount,
     activeTab,
     setActiveTab,
     searchQuery,
@@ -50,11 +51,13 @@ function ConsumerRequestsListView({
     handleContactSupport,
   } = useRequestsListService(requests);
 
+  const resolvedCountLabel = totalCountLabel ?? `${requestsCount} Total`;
+
   return (
     <>
       <DashboardTopBarSlot>
         <RequestsListTopBar
-          totalCountLabel={totalCountLabel}
+          totalCountLabel={resolvedCountLabel}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           onCreateRequest={handleCreateRequest}

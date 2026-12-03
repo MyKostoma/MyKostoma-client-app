@@ -9,6 +9,7 @@ import {
   selectUserRole,
 } from "@/store/slices/authSlice";
 import { selectActivePerspective } from "@/store/slices/uiSlice";
+import { openOrCreateConversationLocal } from "@/store/slices/messagesSlice";
 import {
   selectFollowedProIds,
   toggleFollowedProfessional,
@@ -893,9 +894,26 @@ export function useCreatorReelsProfileService(creatorId: string) {
   );
 
   const handleMessageCreator = useCallback(() => {
-    toast.info(`Opening messages with ${creator.name}...`);
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: creator.id,
+        participantName: creator.name,
+        participantRole: creator.roleTitle || "Verified Creator",
+        participantVerified: creator.verified,
+        avatarUrl: creator.avatarUrl,
+        contextTag: "Reels Creator",
+      })
+    );
     router.push("/messages");
-  }, [creator.name, router]);
+  }, [
+    creator.avatarUrl,
+    creator.id,
+    creator.name,
+    creator.roleTitle,
+    creator.verified,
+    dispatch,
+    router,
+  ]);
 
   const handleViewFullStorefront = useCallback(() => {
     router.push(`/profile/${encodeURIComponent(creator.id)}`);

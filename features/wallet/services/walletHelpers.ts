@@ -6,6 +6,7 @@ import type {
   WalletTransactionStatus,
   WalletTransactionType,
 } from "@/components/wallet/types";
+import type { ReceiptDocumentData } from "@/lib/receipt-export";
 
 export function formatWalletNaira(
   amount: number,
@@ -122,6 +123,30 @@ export function filterWalletTransactions(
       }
     }
 
+    if (filters.dateRange && filters.dateRange !== "All Time") {
+      if (filters.dateRange === "Jan 01, 2026 - May 12, 2026") {
+        if (tx.dateISO < "2026-01-01" || tx.dateISO > "2026-05-12") {
+          return false;
+        }
+      } else if (
+        filters.dateRange === "Last 30 Days" ||
+        filters.dateRange === "Last 90 Days"
+      ) {
+        const days = filters.dateRange === "Last 30 Days" ? 30 : 90;
+        const txTime = new Date(tx.dateISO).getTime();
+        // Compare against May 12, 2026 anchor for historical mock items, or today for new items
+        const todayAnchor = Date.now();
+        const mockAnchor = new Date("2026-05-12").getTime();
+        const cutoffToday = todayAnchor - days * 24 * 60 * 60 * 1000;
+        const cutoffMock = mockAnchor - days * 24 * 60 * 60 * 1000;
+        const inRecentWindow = txTime >= cutoffToday;
+        const inMockWindow = txTime >= cutoffMock && txTime <= mockAnchor;
+        if (!inRecentWindow && !inMockWindow) {
+          return false;
+        }
+      }
+    }
+
     if (query) {
       const matchesDescription = tx.description.toLowerCase().includes(query);
       const matchesRef = tx.reference.toLowerCase().includes(query);
@@ -131,6 +156,60 @@ export function filterWalletTransactions(
 
     return true;
   });
+}
+
+export function buildReceiptFromWalletTransaction(
+  tx: WalletTransactionItem
+): ReceiptDocumentData {
+  return {
+    receiptNumber: `RCP-${tx.reference}`,
+    issuedDate: `${tx.dateFormatted} • ${tx.timeFormatted}`,
+    statusLabel: tx.statusLabel,
+    title: tx.description,
+    referenceCode: tx.reference,
+    providerName: "MyKostoma Wallet",
+    paymentMethod: tx.paymentMethod,
+    escrowStatus: tx.type === "escrow" ? "Held in Escrow" : "Wallet Settled",
+    items: [
+      {
+        label: tx.description,
+        description: tx.note,
+        amount: formatWalletNaira(tx.amount),
+      },
+    ],
+    subtotal: formatWalletNaira(tx.amount),
+    feeLabel: "Processing Fee",
+    feeAmount: "₦0.00",
+    totalAmount: formatWalletNaira(tx.amount),
+    notes: tx.failureReason
+      ? `Failure reason: ${tx.failureReason}`
+      : `Transaction Type: ${tx.typeLabel} (${tx.direction.toUpperCase()})`,
+  };
+}
+
+export function buildReceiptFromProWalletTransaction(
+  tx: ProWalletTransactionItem
+): ReceiptDocumentData {
+  return {
+    receiptNumber: `RCP-${tx.id}`,
+    issuedDate: tx.dateTimeFormatted,
+    statusLabel: tx.status.toUpperCase(),
+    title: tx.title,
+    referenceCode: tx.referenceId,
+    orderCode: tx.relatedOrderId,
+    providerName: tx.clientName || "MyKostoma Payout",
+    paymentMethod: tx.paymentMethod,
+    items: [
+      {
+        label: tx.title,
+        description: tx.description,
+        amount: formatWalletNaira(tx.amount),
+      },
+    ],
+    subtotal: formatWalletNaira(tx.amount),
+    totalAmount: formatWalletNaira(tx.amount),
+    notes: tx.typeDetailLabel,
+  };
 }
 
 export function getTransactionTypeBadgeClasses(

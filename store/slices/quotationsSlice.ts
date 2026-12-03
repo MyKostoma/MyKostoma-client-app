@@ -2,6 +2,7 @@ import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import { baseApi } from "@/store/api/baseApi";
 import type { RootState } from "@/store";
 import type {
+  QuotationFiltersState,
   QuotationItem,
   QuotationRevisionFormValues,
   QuotationTabFilter,
@@ -14,11 +15,13 @@ import {
   DEFAULT_QUOTATIONS,
   DEFAULT_PROFESSIONAL_QUOTATIONS,
 } from "@/features/quotations/data";
+import { DEFAULT_QUOTATION_FILTERS } from "@/features/quotations/services/quotationsHelpers";
 
 export interface QuotationsState {
   items: QuotationItem[];
   activeTab: QuotationTabFilter;
   searchQuery: string;
+  filters: QuotationFiltersState;
   comparedIds: string[];
   proItems: ProfessionalQuotationItem[];
   proActiveTab: ProfessionalQuotationTabFilter;
@@ -30,6 +33,7 @@ const initialState: QuotationsState = {
   items: DEFAULT_QUOTATIONS,
   activeTab: "all",
   searchQuery: "",
+  filters: DEFAULT_QUOTATION_FILTERS,
   comparedIds: ["QT-8821-B", "QT-8821-D"],
   proItems: DEFAULT_PROFESSIONAL_QUOTATIONS,
   proActiveTab: "all",
@@ -203,6 +207,15 @@ const quotationsSlice = createSlice({
     setQuotationsSearchQuery: (state, action: PayloadAction<string>) => {
       state.searchQuery = action.payload;
     },
+    setQuotationFilters: (
+      state,
+      action: PayloadAction<QuotationFiltersState>
+    ) => {
+      state.filters = action.payload;
+    },
+    resetQuotationFilters: (state) => {
+      state.filters = DEFAULT_QUOTATION_FILTERS;
+    },
     toggleComparedQuotationId: (state, action: PayloadAction<string>) => {
       const id = action.payload;
       const index = state.comparedIds.indexOf(id);
@@ -227,13 +240,49 @@ const quotationsSlice = createSlice({
         item.orderCode = action.payload.orderCode ?? "ORD-NG88293";
       }
     },
-    rejectQuotationItem: (state, action: PayloadAction<string>) => {
+    rejectQuotationItem: (
+      state,
+      action: PayloadAction<string | { id: string; reason?: string }>
+    ) => {
+      const targetId =
+        typeof action.payload === "string" ? action.payload : action.payload.id;
+      const reason =
+        typeof action.payload === "string" ? undefined : action.payload.reason;
       const item = state.items.find(
-        (q) => q.id === action.payload || q.code === action.payload
+        (q) => q.id === targetId || q.code === targetId
       );
       if (item) {
         item.status = "rejected";
         item.rejectedAt = "Just now";
+        if (reason) item.rejectionReason = reason;
+      }
+    },
+    requestQuotationRevisionLocal: (
+      state,
+      action: PayloadAction<{ id: string; changesDescription: string }>
+    ) => {
+      const item = state.items.find(
+        (q) => q.id === action.payload.id || q.code === action.payload.id
+      );
+      if (item) {
+        item.revisionRequestedNote = action.payload.changesDescription;
+        item.updatedAgo = "Revision requested just now";
+        const currentRevs = item.revisions ?? [];
+        const nextNum = currentRevs.length + 1;
+        const newRevId = `rev-${Date.now()}`;
+        item.revisions = [
+          {
+            id: newRevId,
+            versionLabel: `Revision Request (v${nextNum}.0 Pending)`,
+            versionBadge: `v${nextNum}.0`,
+            dateLabel: "Requested Just now",
+            amount: item.totalAmount,
+            note: action.payload.changesDescription,
+            isLatest: false,
+            breakdown: item.breakdown,
+          },
+          ...currentRevs,
+        ];
       }
     },
     restoreQuotationItem: (state, action: PayloadAction<string>) => {
@@ -338,10 +387,13 @@ const quotationsSlice = createSlice({
 export const {
   setQuotationsActiveTab,
   setQuotationsSearchQuery,
+  setQuotationFilters,
+  resetQuotationFilters,
   toggleComparedQuotationId,
   clearComparedQuotations,
   acceptQuotationItem,
   rejectQuotationItem,
+  requestQuotationRevisionLocal,
   restoreQuotationItem,
   setProQuotationsActiveTab,
   setProQuotationsSearchQuery,
@@ -356,6 +408,8 @@ export const selectQuotationsActiveTab = (state: RootState) =>
   state.quotations.activeTab;
 export const selectQuotationsSearchQuery = (state: RootState) =>
   state.quotations.searchQuery;
+export const selectQuotationFilters = (state: RootState) =>
+  state.quotations.filters;
 export const selectComparedQuotationIds = (state: RootState) =>
   state.quotations.comparedIds;
 export const selectAllProQuotations = (state: RootState) =>

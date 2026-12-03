@@ -3,17 +3,26 @@ import type {
   OrderMilestoneItem,
   OrderReviewFormValues,
   OrderTabFilter,
+  OrdersFiltersState,
   ProfessionalOrderDisputeFormValues,
   ProfessionalOrderItem,
   ProfessionalOrderReviewFormValues,
   ProfessionalOrderTabFilter,
 } from "../types";
+import type { ReceiptDocumentData } from "@/lib/receipt-export";
 
 export const INITIAL_ORDER_REVIEW_VALUES: OrderReviewFormValues = {
   rating: 4,
   comment: "",
   photos: [],
   isAnonymous: false,
+};
+
+export const DEFAULT_ORDER_FILTERS: OrdersFiltersState = {
+  sortBy: "newest",
+  minAmount: "",
+  maxAmount: "",
+  serviceArea: "all",
 };
 
 export const INITIAL_PRO_ORDER_DISPUTE_VALUES: ProfessionalOrderDisputeFormValues =
@@ -32,14 +41,36 @@ export const INITIAL_PRO_ORDER_REVIEW_VALUES: ProfessionalOrderReviewFormValues 
     wouldRecommend: true,
   };
 
+export function parseOrderAmount(value: string | number): number {
+  if (typeof value === "number") return value;
+  const cleaned = value.replace(/[^0-9.]/g, "");
+  return Number(cleaned) || 0;
+}
+
+export function countActiveOrderFilters(filters: OrdersFiltersState): number {
+  let count = 0;
+  if (filters.sortBy !== "newest") count += 1;
+  if (filters.minAmount.trim()) count += 1;
+  if (filters.maxAmount.trim()) count += 1;
+  if (filters.serviceArea && filters.serviceArea !== "all") count += 1;
+  return count;
+}
+
 export function filterOrdersList(
   orders: ConsumerOrderItem[],
   activeTab: OrderTabFilter,
-  searchQuery: string
+  searchQuery: string,
+  filters: OrdersFiltersState = DEFAULT_ORDER_FILTERS
 ): ConsumerOrderItem[] {
   const q = searchQuery.trim().toLowerCase();
+  const minVal = filters.minAmount.trim()
+    ? parseOrderAmount(filters.minAmount)
+    : 0;
+  const maxVal = filters.maxAmount.trim()
+    ? parseOrderAmount(filters.maxAmount)
+    : Infinity;
 
-  return orders.filter((order) => {
+  const filtered = orders.filter((order) => {
     if (activeTab === "active") {
       if (
         order.status !== "in-progress" &&
@@ -60,8 +91,82 @@ export function filterOrdersList(
       if (!haystack.includes(q)) return false;
     }
 
+    if (
+      filters.serviceArea &&
+      filters.serviceArea !== "all" &&
+      order.serviceArea.toLowerCase() !== filters.serviceArea.toLowerCase()
+    ) {
+      return false;
+    }
+
+    const amountNum = parseOrderAmount(order.totalAmount);
+    if (minVal > 0 && amountNum < minVal) return false;
+    if (Number.isFinite(maxVal) && maxVal > 0 && amountNum > maxVal) {
+      return false;
+    }
+
     return true;
   });
+
+  if (filters.sortBy === "amount-asc") {
+    return [...filtered].sort(
+      (a, b) =>
+        parseOrderAmount(a.totalAmount) - parseOrderAmount(b.totalAmount)
+    );
+  }
+
+  if (filters.sortBy === "amount-desc") {
+    return [...filtered].sort(
+      (a, b) =>
+        parseOrderAmount(b.totalAmount) - parseOrderAmount(a.totalAmount)
+    );
+  }
+
+  return filtered;
+}
+
+export function buildReceiptFromOrder(
+  order: ConsumerOrderItem
+): ReceiptDocumentData {
+  return {
+    receiptNumber: `RCP-${order.code.replace("ORD-", "")}`,
+    issuedDate:
+      order.completedAt ||
+      order.orderedAt ||
+      new Date().toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }),
+    statusLabel: order.status.toUpperCase(),
+    title: order.title,
+    referenceCode: order.code,
+    orderCode: order.code,
+    quoteCode: order.quoteId,
+    providerName: order.providerName,
+    providerLocation: order.providerLocation,
+    paymentMethod: "MyKostoma Wallet Escrow",
+    escrowStatus: order.escrowStatusLabel,
+    items:
+      order.milestones.length > 0
+        ? order.milestones.map((ms) => ({
+            label: ms.title,
+            description: `${ms.subtitle} (${ms.status})`,
+            amount: ms.amount,
+          }))
+        : [
+            {
+              label: order.title,
+              description: order.serviceArea,
+              amount: order.totalAmount,
+            },
+          ],
+    subtotal: order.totalAmount,
+    feeLabel: "Platform Escrow Fee",
+    feeAmount: "₦0.00 (Included)",
+    totalAmount: order.totalAmount,
+    notes: `Service address: ${order.workAddress}. Funds released: ${order.escrowSummary.fundsReleased}.`,
+  };
 }
 
 export function findOrderById(
@@ -134,4 +239,3 @@ export function findProfessionalOrderById(
       o.code.toLowerCase() === orderId.toLowerCase()
   );
 }
-

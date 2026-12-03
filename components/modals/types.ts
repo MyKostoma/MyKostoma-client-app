@@ -19,6 +19,12 @@ import type {
 } from "@/components/disputes/types";
 import type { DisputeGuidelineSection } from "@/features/disputes/data";
 import type { ProPayoutSchedule } from "@/components/wallet/types";
+import type { ReceiptDocumentData } from "@/lib/receipt-export";
+import type {
+  ConversationItem,
+  DirectoryContact,
+  NewConversationPayload,
+} from "@/features/messages/types";
 import type {
   AddPortfolioProjectPayload,
   ConsumerAddressFormValues,
@@ -93,11 +99,9 @@ export interface RaiseDisputeModalProps {
 export interface NewConversationModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreateConversation: (payload: {
-    participantName: string;
-    participantRole: string;
-    initialMessage: string;
-  }) => void;
+  directoryContacts?: DirectoryContact[];
+  existingConversations?: ConversationItem[];
+  onCreateConversation: (payload: NewConversationPayload) => void;
 }
 
 export interface DeleteServiceCardModalProps {
@@ -354,6 +358,22 @@ export interface DisputeGuidelinesModalProps {
 export interface EvidencePreviewModalProps {
   isOpen: boolean;
   attachment: DisputeEvidenceAttachment | null;
+  onClose: () => void;
+}
+
+export interface ReceiptModalProps {
+  isOpen: boolean;
+  receipt: ReceiptDocumentData | null;
+  onClose: () => void;
+}
+
+export interface ChatCallModalProps {
+  isOpen: boolean;
+  mode: "audio" | "video";
+  participantName: string;
+  participantRole?: string;
+  avatarUrl?: string;
+  avatarInitials?: string;
   onClose: () => void;
 }
 
