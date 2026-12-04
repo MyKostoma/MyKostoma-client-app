@@ -1,4 +1,4 @@
-import type { Notification } from "@/store/slices/uiSlice";
+import type { NotificationItem } from "@/features/notifications/types";
 import type {
   ConsumerSavedAddress,
   ProfilePortfolioItem,
@@ -35,7 +35,7 @@ import type {
 export interface NotificationModalProps {
   isOpen: boolean;
   onClose: () => void;
-  notifications: Notification[];
+  notifications: NotificationItem[];
   onMarkAsRead: (id: string) => void;
   onMarkSelectedAsRead?: (ids: string[]) => void;
   onMarkAllAsRead: () => void;

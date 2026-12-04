@@ -13,7 +13,7 @@ export const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
     archived: false,
     action: {
       label: "View Quote",
-      href: "/quotes",
+      href: "/quotations",
       actionKey: "viewQuote",
     },
     metadata: {

@@ -9,17 +9,12 @@ import { baseApi } from "@/store/api/baseApi";
 import { useAuthStatus } from "@/components/layouts/use-auth-status";
 import {
   selectGlobalSearchQuery,
-  selectNotifications,
   selectUnreadMessagesCount,
   selectActivePerspective,
   setGlobalSearchQuery,
   setTheme,
-  markNotificationAsRead,
-  markAllNotificationsAsRead,
-  removeNotification,
-  clearNotifications,
-  resetMockNotifications,
 } from "@/store/slices/uiSlice";
+import { useNotificationModalService } from "@/features/notifications/services/notificationsApi";
 import { RoleDisplayNames } from "@/types/user";
 
 export interface UseHeadersOptions {
@@ -72,7 +67,15 @@ export function useHeaders(options: UseHeadersOptions = {}) {
     currentUser,
     isAuthenticated: isUserLoggedIn,
   } = useAuthStatus(isAuthenticatedProp);
-  const notifications = useAppSelector(selectNotifications);
+  const {
+    notifications,
+    unreadCount: unreadNotificationsCount,
+    markAsRead,
+    markAllAsRead,
+    archiveNotification: removeNotif,
+    clearAll: clearAllNotifs,
+    restoreMock,
+  } = useNotificationModalService();
   const storeUnreadMessagesCount = useAppSelector(selectUnreadMessagesCount);
   const storeSearchQuery = useAppSelector(selectGlobalSearchQuery);
   const activePerspective = useAppSelector(selectActivePerspective);
@@ -106,16 +109,6 @@ export function useHeaders(options: UseHeadersOptions = {}) {
     mediaQuery.addEventListener("change", handleChange);
     return () => mediaQuery.removeEventListener("change", handleChange);
   }, []);
-
-  useEffect(() => {
-    try {
-      const seeded = sessionStorage.getItem("mykostoma_mock_notifs_seeded_v1");
-      if (!seeded && notifications.length === 0) {
-        dispatch(resetMockNotifications());
-        sessionStorage.setItem("mykostoma_mock_notifs_seeded_v1", "true");
-      }
-    } catch {}
-  }, [dispatch, notifications.length]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -229,7 +222,6 @@ export function useHeaders(options: UseHeadersOptions = {}) {
     [internalSearch, onSearchSubmit, router, searchValue, dispatch]
   );
 
-  const unreadNotificationsCount = notifications.filter((n) => !n.read).length;
   const resolvedNotificationCount =
     notificationCount ?? unreadNotificationsCount;
   const resolvedHasUnreadMessages =
@@ -285,27 +277,6 @@ export function useHeaders(options: UseHeadersOptions = {}) {
       router.push("/settings");
     }
   }, [onSettingsClick, router]);
-
-  const markAsRead = useCallback(
-    (id: string) => dispatch(markNotificationAsRead(id)),
-    [dispatch]
-  );
-  const markAllAsRead = useCallback(
-    () => dispatch(markAllNotificationsAsRead()),
-    [dispatch]
-  );
-  const removeNotif = useCallback(
-    (id: string) => dispatch(removeNotification(id)),
-    [dispatch]
-  );
-  const clearAllNotifs = useCallback(
-    () => dispatch(clearNotifications()),
-    [dispatch]
-  );
-  const restoreMock = useCallback(
-    () => dispatch(resetMockNotifications()),
-    [dispatch]
-  );
 
   return {
     router,

@@ -5,14 +5,17 @@ import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   selectAllNotifications,
+  selectInboxNotifications,
   selectNotificationsActiveTab,
   selectNotificationsStatus,
   selectNotificationsError,
+  selectNotificationsUnreadCount,
   setNotificationsActiveTab,
   markNotificationAsReadLocal,
   markAllNotificationsAsReadLocal,
   archiveNotificationLocal,
   unarchiveNotificationLocal,
+  clearInboxNotificationsLocal,
   setNotificationsStatus,
   restoreMockNotifications,
   useGetNotificationsQuery,
@@ -24,7 +27,6 @@ import {
   filterNotifications,
   calculateNotificationCounts,
 } from "./notificationsHelpers";
-import { DEFAULT_NOTIFICATIONS } from "../data";
 import type {
   NotificationFilterTab,
   NotificationItem,
@@ -46,7 +48,7 @@ export function useNotificationsService(initialData?: NotificationItem[]) {
   } = useGetNotificationsQuery(
     { tab: activeTab },
     {
-      skip: false,
+      skip: true,
     }
   );
 
@@ -55,13 +57,7 @@ export function useNotificationsService(initialData?: NotificationItem[]) {
   const [archiveMutation] = useArchiveNotificationEndpointMutation();
 
   const rawNotifications = useMemo(() => {
-    return (
-      initialData ??
-      apiItems ??
-      (storeItems && storeItems.length > 0
-        ? storeItems
-        : DEFAULT_NOTIFICATIONS)
-    );
+    return initialData ?? apiItems ?? storeItems;
   }, [initialData, apiItems, storeItems]);
 
   const filteredNotifications = useMemo(() => {
@@ -146,9 +142,7 @@ export function useNotificationsService(initialData?: NotificationItem[]) {
 
   // Only consider failed if status is explicitly "failed" or if an API error happened AND there is no fallback data
   const hasFallbackData = Boolean(
-    (initialData && initialData.length > 0) ||
-      (storeItems && storeItems.length > 0) ||
-      DEFAULT_NOTIFICATIONS.length > 0
+    (initialData && initialData.length > 0) || storeItems !== undefined
   );
   const isFailed = status === "failed" || (isQueryError && !hasFallbackData);
   const isLoading = status === "loading" || (isQueryLoading && !hasFallbackData);
@@ -170,5 +164,70 @@ export function useNotificationsService(initialData?: NotificationItem[]) {
     retry: handleRetry,
     simulateError: handleSimulateError,
     restoreDefault: handleRestoreDefault,
+  };
+}
+
+export function useNotificationModalService() {
+  const dispatch = useAppDispatch();
+  const notifications = useAppSelector(selectInboxNotifications);
+  const unreadCount = useAppSelector(selectNotificationsUnreadCount);
+
+  const [markReadMutation] = useMarkNotificationAsReadEndpointMutation();
+  const [markAllReadMutation] = useMarkAllNotificationsAsReadEndpointMutation();
+  const [archiveMutation] = useArchiveNotificationEndpointMutation();
+
+  const markAsRead = useCallback(
+    async (id: string) => {
+      dispatch(markNotificationAsReadLocal(id));
+      try {
+        await markReadMutation({ id }).unwrap();
+      } catch {
+        // Optimistic UI state already updated locally
+      }
+    },
+    [dispatch, markReadMutation]
+  );
+
+  const markAllAsRead = useCallback(async () => {
+    dispatch(markAllNotificationsAsReadLocal());
+    toast.success("All notifications marked as read");
+    try {
+      await markAllReadMutation().unwrap();
+    } catch {
+      // Optimistic UI state already updated locally
+    }
+  }, [dispatch, markAllReadMutation]);
+
+  const archiveNotification = useCallback(
+    async (id: string) => {
+      dispatch(archiveNotificationLocal(id));
+      toast.success("Notification archived");
+      try {
+        await archiveMutation({ id }).unwrap();
+      } catch {
+        // Optimistic UI state already updated locally
+      }
+    },
+    [dispatch, archiveMutation]
+  );
+
+  const clearAll = useCallback(() => {
+    dispatch(clearInboxNotificationsLocal());
+    toast.success("All notifications archived");
+  }, [dispatch]);
+
+  const restoreMock = useCallback(() => {
+    dispatch(restoreMockNotifications());
+    toast.info("Sample notifications restored");
+  }, [dispatch]);
+
+  return {
+    notifications,
+    unreadCount,
+    markAsRead,
+    markAllAsRead,
+    archiveNotification,
+    clearAll,
+    restoreMock,
   };
 }

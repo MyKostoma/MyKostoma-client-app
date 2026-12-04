@@ -11,7 +11,7 @@ import {
   withdrawProQuotationByRequestIdLocal,
 } from "@/store/slices/quotationsSlice";
 import { selectCurrentUser } from "@/store/slices/authSlice";
-import { selectUnreadNotificationsCount } from "@/store/slices/uiSlice";
+import { selectNotificationsUnreadCount } from "@/store/slices/notificationsSlice";
 import { REQUEST_CATEGORY_OPTIONS } from "@/components/requests/request-form";
 import {
   addRequestItem,
@@ -776,7 +776,7 @@ export function useProfessionalSubmitQuoteService(requestId = "RQ-2026-882") {
 
   const storeRequests = useAppSelector(selectAllProRequests);
   const currentUser = useAppSelector(selectCurrentUser);
-  const unreadNotifCount = useAppSelector(selectUnreadNotificationsCount);
+  const unreadNotifCount = useAppSelector(selectNotificationsUnreadCount);
   const [submitQuoteMutation] = useSubmitProfessionalQuoteMutation();
 
   const request = useMemo<ProfessionalRequestItem>(() => {

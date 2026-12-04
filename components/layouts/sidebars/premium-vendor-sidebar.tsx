@@ -29,10 +29,8 @@ import {
   logout,
   selectCurrentUser,
 } from "@/store/slices/authSlice";
-import {
-  selectUnreadMessagesCount,
-  selectUnreadNotificationsCount,
-} from "@/store/slices/uiSlice";
+import { selectUnreadMessagesCount } from "@/store/slices/uiSlice";
+import { selectNotificationsUnreadCount } from "@/store/slices/notificationsSlice";
 import { clearAuthCookies } from "@/lib/cookies";
 import { baseApi } from "@/store/api/baseApi";
 import { SidebarTooltip, SidebarTooltipProvider } from "./sidebar-tooltip";
@@ -73,7 +71,7 @@ export function PremiumVendorSidebar({
   const dispatch = useAppDispatch();
   const storeUser = useAppSelector(selectCurrentUser);
   const unreadMessagesCount = useAppSelector(selectUnreadMessagesCount);
-  const unreadNotificationsCount = useAppSelector(selectUnreadNotificationsCount);
+  const unreadNotificationsCount = useAppSelector(selectNotificationsUnreadCount);
   const user = userProp !== undefined ? userProp : storeUser;
   const isVerified = user?.verified !== false;
   const resolvedItems = items.map((item) =>

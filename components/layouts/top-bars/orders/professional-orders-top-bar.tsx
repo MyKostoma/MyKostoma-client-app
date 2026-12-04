@@ -6,7 +6,7 @@ import { SearchInput } from "@/components/ui/form-fields";
 import { cn } from "@/lib/utils";
 import { useDashboardMobileMenu } from "@/providers/dashboard-top-bar-context";
 import { useAppSelector } from "@/store/hooks";
-import { selectUnreadNotificationsCount } from "@/store/slices/uiSlice";
+import { selectNotificationsUnreadCount } from "@/store/slices/notificationsSlice";
 
 export interface ProfessionalOrdersListTopBarProps {
   searchQuery: string;
@@ -23,7 +23,7 @@ export function ProfessionalOrdersListTopBar({
 }: ProfessionalOrdersListTopBarProps) {
   const contextMenuClick = useDashboardMobileMenu();
   const effectiveMenuClick = onMenuClick ?? contextMenuClick;
-  const unreadNotifications = useAppSelector(selectUnreadNotificationsCount);
+  const unreadNotifications = useAppSelector(selectNotificationsUnreadCount);
 
   return (
     <div
@@ -90,7 +90,7 @@ export function ProfessionalOrderSubpageTopBar({
 }: ProfessionalOrderSubpageTopBarProps) {
   const contextMenuClick = useDashboardMobileMenu();
   const effectiveMenuClick = onMenuClick ?? contextMenuClick;
-  const unreadNotifications = useAppSelector(selectUnreadNotificationsCount);
+  const unreadNotifications = useAppSelector(selectNotificationsUnreadCount);
 
   return (
     <div

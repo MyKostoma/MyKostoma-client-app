@@ -22,8 +22,8 @@ import {
 import {
   selectActivePerspective,
   selectUnreadMessagesCount,
-  selectUnreadNotificationsCount,
 } from "@/store/slices/uiSlice";
+import { selectNotificationsUnreadCount } from "@/store/slices/notificationsSlice";
 import { clearAuthCookies } from "@/lib/cookies";
 import { baseApi } from "@/store/api/baseApi";
 import {
@@ -79,7 +79,7 @@ export function MobileDrawer({
   const activePerspective = useAppSelector(selectActivePerspective);
   const storeUser = useAppSelector(selectCurrentUser);
   const unreadMessagesCount = useAppSelector(selectUnreadMessagesCount);
-  const unreadNotificationsCount = useAppSelector(selectUnreadNotificationsCount);
+  const unreadNotificationsCount = useAppSelector(selectNotificationsUnreadCount);
   const user = userProp !== undefined ? userProp : storeUser;
   const isVerified = user?.verified !== false;
 

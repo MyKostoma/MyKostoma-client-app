@@ -1,12 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Bell, Menu, Settings } from "lucide-react";
 import { FallbackImage } from "@/components/ui/fallback-image";
+import { NotificationModal } from "@/components/modals/notification-modal";
+import { useNotificationModalService } from "@/features/notifications/services/notificationsApi";
 import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store/hooks";
 import { selectCurrentUser } from "@/store/slices/authSlice";
-import { selectUnreadNotificationsCount } from "@/store/slices/uiSlice";
 import { useDashboardMobileMenu } from "@/providers/dashboard-top-bar-context";
 
 export interface ProfessionalShopTopBarProps {
@@ -31,7 +33,16 @@ export function ProfessionalShopTopBar({
   const contextMenuClick = useDashboardMobileMenu();
   const effectiveMenuClick = onMenuClick ?? contextMenuClick;
   const user = useAppSelector(selectCurrentUser);
-  const unreadCount = useAppSelector(selectUnreadNotificationsCount);
+  const {
+    notifications,
+    unreadCount,
+    markAsRead,
+    markAllAsRead,
+    archiveNotification,
+    clearAll,
+    restoreMock,
+  } = useNotificationModalService();
+  const [notificationModalOpen, setNotificationModalOpen] = useState(false);
   const resolvedNotificationCount =
     notificationCount !== undefined ? notificationCount : unreadCount;
 
@@ -91,18 +102,36 @@ export function ProfessionalShopTopBar({
       </div>
 
       <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 ml-auto">
-        <Link
-          href="/notifications"
-          aria-label="Notifications"
-          className="relative size-9 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/70 transition-colors"
-        >
-          <Bell className="size-4" />
-          {resolvedNotificationCount > 0 && (
-            <span className="absolute top-1.5 right-1.5 size-4 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
-              {resolvedNotificationCount}
-            </span>
-          )}
-        </Link>
+        <div className="relative">
+          <button
+            type="button"
+            data-notification-trigger="true"
+            onClick={() => setNotificationModalOpen((prev) => !prev)}
+            aria-label="Notifications"
+            aria-expanded={notificationModalOpen}
+            className="relative size-9 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/70 transition-colors cursor-pointer"
+          >
+            <Bell className="size-4" />
+            {resolvedNotificationCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
+                {resolvedNotificationCount > 9
+                  ? "9+"
+                  : resolvedNotificationCount}
+              </span>
+            )}
+          </button>
+
+          <NotificationModal
+            isOpen={notificationModalOpen}
+            onClose={() => setNotificationModalOpen(false)}
+            notifications={notifications}
+            onMarkAsRead={markAsRead}
+            onMarkAllAsRead={markAllAsRead}
+            onRemoveNotification={archiveNotification}
+            onClearAll={clearAll}
+            onRestoreMock={restoreMock}
+          />
+        </div>
 
         <Link
           href="/settings"
