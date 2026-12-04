@@ -96,6 +96,12 @@ export function ProfessionalWalletTransactionsView() {
     handleTypeChange,
     handleStatusChange,
     handleMoreFilters,
+    moreFiltersOpen,
+    activeExtraFiltersCount,
+    handleMinAmountChange,
+    handleMaxAmountChange,
+    handlePaymentMethodChange,
+    handleResetFilters,
     handleExportCsv,
     handleSelectTransaction,
     handleViewEscrowStatus,
@@ -129,6 +135,12 @@ export function ProfessionalWalletTransactionsView() {
         onTypeChange={handleTypeChange}
         onStatusChange={handleStatusChange}
         onMoreFilters={handleMoreFilters}
+        moreFiltersOpen={moreFiltersOpen}
+        activeExtraFiltersCount={activeExtraFiltersCount}
+        onMinAmountChange={handleMinAmountChange}
+        onMaxAmountChange={handleMaxAmountChange}
+        onPaymentMethodChange={handlePaymentMethodChange}
+        onResetFilters={handleResetFilters}
         onExportCsv={handleExportCsv}
         onSelectTransaction={handleSelectTransaction}
         onPageChange={setCurrentPage}

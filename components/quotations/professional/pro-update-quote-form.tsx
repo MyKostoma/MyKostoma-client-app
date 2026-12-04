@@ -1,7 +1,8 @@
 "use client";
 
-import { ChevronDown, Info, MessageSquare, Send } from "lucide-react";
+import { Info, MessageSquare, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/form-fields";
 import { formatNairaWithDecimals } from "@/features/quotations/services/quotationsHelpers";
 import type {
   ProfessionalQuotationItem,
@@ -154,23 +155,28 @@ export function ProUpdateQuoteForm({
             >
               ESTIMATED DURATION
             </label>
-            <div className="relative">
-              <select
-                id="pro-update-duration"
-                value={values.estimatedDuration}
-                onChange={(e) =>
-                  onChange({ ...values, estimatedDuration: e.target.value })
-                }
-                className="w-full h-11 pl-3.5 pr-9 rounded-lg border border-border bg-card text-xs sm:text-sm font-medium text-foreground appearance-none outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all cursor-pointer"
-              >
-                {DURATION_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="size-4 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
+            <Select
+              id="pro-update-duration"
+              value={
+                DURATION_OPTIONS.find(
+                  (d) =>
+                    d.toLowerCase() === values.estimatedDuration.toLowerCase()
+                ) ?? values.estimatedDuration
+              }
+              onChange={(val) =>
+                onChange({ ...values, estimatedDuration: val })
+              }
+              options={[
+                ...(!DURATION_OPTIONS.some(
+                  (d) =>
+                    d.toLowerCase() === values.estimatedDuration.toLowerCase()
+                ) && values.estimatedDuration
+                  ? [{ label: values.estimatedDuration, value: values.estimatedDuration }]
+                  : []),
+                ...DURATION_OPTIONS.map((opt) => ({ label: opt, value: opt })),
+              ]}
+              className="h-11 rounded-lg bg-card"
+            />
           </div>
 
           <div className="space-y-1.5">

@@ -20,7 +20,7 @@ export function normalizeReviewsTab(
 
 export function computeReviewsKpi(
   reviews: ReviewRecord[],
-  baselineTotal = 121
+  baselineTotal = 0
 ): ReviewsKpiSummary {
   if (reviews.length === 0) {
     return {

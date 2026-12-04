@@ -277,6 +277,11 @@ export function AreaLineChart({
                     tabIndex={0}
                     role="button"
                     aria-label={`${pt.label}: ${formatValue(pt.value)}`}
+                    onClick={() =>
+                      setActiveIndex((prev) =>
+                        prev === pt.index ? null : pt.index
+                      )
+                    }
                     onMouseEnter={() => setActiveIndex(pt.index)}
                     onMouseLeave={() => setActiveIndex(null)}
                     onFocus={() => setActiveIndex(pt.index)}

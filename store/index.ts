@@ -59,7 +59,7 @@ const uiPersistConfig = {
   key: "mykostoma:ui",
   version: 1,
   storage,
-  whitelist: ["theme", "sidebarCollapsed", "activePerspective"],
+  whitelist: ["theme", "sidebarOpen", "activePerspective"],
 }
 
 const rootReducer = combineReducers({

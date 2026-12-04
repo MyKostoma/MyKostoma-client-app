@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { WalletFundingStatusCard } from "@/components/wallet/wallet-funding-status-card";
+import { ReceiptModal } from "@/components/modals/receipt-modal";
 import { WalletTopBar } from "@/components/layouts/top-bars/wallet/wallet-top-bar";
 import { DashboardTopBarSlot } from "@/providers/dashboard-top-bar-context";
 import { useWalletFundingStatusService } from "./services/walletApi";
@@ -39,6 +40,11 @@ export function WalletFundingStatusView({
     amount,
     reference,
     availableBalance,
+    isVerifying,
+    receiptData,
+    handleCloseReceipt,
+    handleVerifyTransferNow,
+    handleViewReceipt,
     failureTitle,
     failureMessage,
     failureReason,
@@ -69,6 +75,9 @@ export function WalletFundingStatusView({
           amount={amount}
           reference={reference}
           availableBalance={availableBalance}
+          isVerifying={isVerifying}
+          onVerifyTransferNow={handleVerifyTransferNow}
+          onViewReceipt={handleViewReceipt}
           failureTitle={failureTitle}
           failureMessage={failureMessage}
           failureReason={failureReason}
@@ -79,6 +88,12 @@ export function WalletFundingStatusView({
           onStatusSwitch={handleStatusSwitch}
         />
       </div>
+
+      <ReceiptModal
+        isOpen={Boolean(receiptData)}
+        receipt={receiptData}
+        onClose={handleCloseReceipt}
+      />
     </>
   );
 }

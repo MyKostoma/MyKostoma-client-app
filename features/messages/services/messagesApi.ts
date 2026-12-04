@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useCallback, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
@@ -13,8 +13,11 @@ import {
   selectConversationLocal,
   setMessagesSearchQuery,
   sendMessageLocal,
-  createConversationLocal,
+  openOrCreateConversationLocal,
   markConversationReadLocal,
+  toggleMuteConversationLocal,
+  clearConversationMessagesLocal,
+  toggleBlockConversationLocal,
   setMessagesStatus,
   restoreMockConversations,
   useGetConversationsQuery,
@@ -26,11 +29,13 @@ import {
   filterConversations,
   groupMessagesByDate,
   formatMessageTimestamp,
-  getParticipantInitial,
-  pickAvatarVariant,
 } from "./messagesHelpers";
 import { DEFAULT_CONVERSATIONS } from "../data";
-import type { ConversationItem, NewConversationPayload } from "../types";
+import type {
+  ChatAttachment,
+  ConversationItem,
+  NewConversationPayload,
+} from "../types";
 
 export function useMessagesService(
   initialConversations?: ConversationItem[],
@@ -38,6 +43,7 @@ export function useMessagesService(
 ) {
   const dispatch = useAppDispatch();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const storeConversations = useAppSelector(selectAllConversations);
   const selectedConversationId = useAppSelector(selectSelectedConversationId);
@@ -47,12 +53,45 @@ export function useMessagesService(
 
   const [isNewConversationModalOpen, setIsNewConversationModalOpen] =
     useState(false);
+  const [draftMessage, setDraftMessage] = useState("");
+  const [composerFocusTrigger, setComposerFocusTrigger] = useState(0);
+  const [callState, setCallState] = useState<{
+    isOpen: boolean;
+    mode: "audio" | "video";
+  }>({ isOpen: false, mode: "audio" });
 
   useEffect(() => {
     if (initialSelectedConversationId !== undefined) {
       dispatch(selectConversationLocal(initialSelectedConversationId));
     }
   }, [initialSelectedConversationId, dispatch]);
+
+  // Support deep-linking via URL query params: /messages?contact=...&name=...&role=...
+  useEffect(() => {
+    const contactName = searchParams.get("name");
+    const contactId = searchParams.get("contact") || undefined;
+    const contactRole = searchParams.get("role") || "Professional";
+    const contactAvatar = searchParams.get("avatar") || undefined;
+    const contactContext = searchParams.get("context") || undefined;
+
+    if (contactName || contactId) {
+      dispatch(
+        openOrCreateConversationLocal({
+          participantId: contactId,
+          participantName: contactName || contactId || "Professional",
+          participantRole: contactRole,
+          avatarUrl: contactAvatar,
+          contextTag: contactContext,
+        })
+      );
+      router.replace("/messages", { scroll: false });
+    }
+  }, [dispatch, router, searchParams]);
+
+  // Reset draft when switching conversations
+  useEffect(() => {
+    setDraftMessage("");
+  }, [selectedConversationId]);
 
   const {
     data: apiConversations,
@@ -120,9 +159,10 @@ export function useMessagesService(
   );
 
   const handleSendMessage = useCallback(
-    async (text: string) => {
+    async (text: string, attachments?: ChatAttachment[]) => {
       const trimmed = text.trim();
-      if (!trimmed || !selectedConversationId) return;
+      const hasFiles = Boolean(attachments && attachments.length > 0);
+      if ((!trimmed && !hasFiles) || !selectedConversationId) return;
 
       const timestamp = formatMessageTimestamp();
       dispatch(
@@ -130,13 +170,14 @@ export function useMessagesService(
           conversationId: selectedConversationId,
           text: trimmed,
           timestamp,
+          attachments,
         })
       );
 
       try {
         await sendMessageMutation({
           conversationId: selectedConversationId,
-          text: trimmed,
+          text: trimmed || `Sent ${attachments?.length ?? 0} attachment(s)`,
         }).unwrap();
       } catch {
         // Optimistic message appended locally
@@ -148,64 +189,107 @@ export function useMessagesService(
   const handleCreateConversation = useCallback(
     async (payload: NewConversationPayload) => {
       const name = payload.participantName.trim();
-      const role = payload.participantRole.trim() || "Professional";
-      const messageText = payload.initialMessage.trim();
-      if (!name || !messageText) return;
+      if (!name) return;
 
-      const convId = `conv-${Date.now()}`;
-      const timestamp = formatMessageTimestamp();
-      const newConversation: ConversationItem = {
-        id: convId,
-        participantName: name,
-        participantRole: role,
-        displayTitle: `${name} - ${role}`,
-        avatarInitials: getParticipantInitial(name),
-        avatarVariant: pickAvatarVariant(name),
-        isOnline: true,
-        unreadCount: 0,
-        lastMessage: messageText,
-        lastMessageTime: "Just now",
-        messages: [
-          {
-            id: `msg-${Date.now()}`,
-            conversationId: convId,
-            sender: "me",
-            text: messageText,
-            timestamp,
-            dateGroup: "TODAY",
-            status: "DELIVERED",
-          },
-        ],
-      };
+      dispatch(
+        openOrCreateConversationLocal({
+          participantId: payload.participantId,
+          participantHandle: payload.participantHandle,
+          participantName: name,
+          participantRole: payload.participantRole || "Professional",
+          participantLocation: payload.participantLocation,
+          participantVerified: payload.participantVerified,
+          avatarUrl: payload.avatarUrl,
+          contextTag: payload.contextTag,
+          initialMessage: payload.initialMessage,
+        })
+      );
 
-      dispatch(createConversationLocal(newConversation));
       setIsNewConversationModalOpen(false);
-      toast.success(`Started conversation with ${name}`);
+      toast.success(`Opened conversation with ${name}`);
 
       try {
         await createConversationMutation(payload).unwrap();
       } catch {
-        // Optimistic conversation added locally
+        // Optimistic conversation handled locally
       }
     },
     [dispatch, createConversationMutation]
   );
 
+  // Place template in composer text bar without sending automatically
   const handleRequestQuote = useCallback(() => {
     if (!selectedConversation) return;
-    handleSendMessage(
-      `Hi ${selectedConversation.participantName.split(" ")[0]}, could you please share an itemized quote for this job?`
+    const firstName = selectedConversation.participantName.split(" ")[0];
+    setDraftMessage(
+      `Hi ${firstName}, could you please share an itemized quote for this job?`
     );
-    toast.success("Quote request sent");
-  }, [selectedConversation, handleSendMessage]);
+    setComposerFocusTrigger((prev) => prev + 1);
+  }, [selectedConversation]);
 
   const handleScheduleVisit = useCallback(() => {
     if (!selectedConversation) return;
-    handleSendMessage(
-      `Hi ${selectedConversation.participantName.split(" ")[0]}, I'd like to schedule an on-site visit. What times work best for you?`
+    const firstName = selectedConversation.participantName.split(" ")[0];
+    setDraftMessage(
+      `Hi ${firstName}, I'd like to schedule an on-site visit. What times work best for you?`
     );
-    toast.success("Visit scheduling message sent");
-  }, [selectedConversation, handleSendMessage]);
+    setComposerFocusTrigger((prev) => prev + 1);
+  }, [selectedConversation]);
+
+  const handleAudioCall = useCallback(() => {
+    if (!selectedConversation) return;
+    setCallState({ isOpen: true, mode: "audio" });
+  }, [selectedConversation]);
+
+  const handleVideoCall = useCallback(() => {
+    if (!selectedConversation) return;
+    setCallState({ isOpen: true, mode: "video" });
+  }, [selectedConversation]);
+
+  const handleCloseCall = useCallback(() => {
+    setCallState((prev) => ({ ...prev, isOpen: false }));
+  }, []);
+
+  const handleViewProfile = useCallback(() => {
+    if (!selectedConversation) return;
+    if (selectedConversation.participantId) {
+      router.push(
+        `/profile/${encodeURIComponent(selectedConversation.participantId)}`
+      );
+      return;
+    }
+    toast.info(
+      `${selectedConversation.participantName} • ${selectedConversation.participantRole}`
+    );
+  }, [router, selectedConversation]);
+
+  const handleToggleMute = useCallback(() => {
+    if (!selectedConversation) return;
+    const nextMuted = !selectedConversation.isMuted;
+    dispatch(toggleMuteConversationLocal(selectedConversation.id));
+    toast.success(
+      nextMuted
+        ? `Muted notifications from ${selectedConversation.participantName}`
+        : `Unmuted notifications from ${selectedConversation.participantName}`
+    );
+  }, [dispatch, selectedConversation]);
+
+  const handleClearHistory = useCallback(() => {
+    if (!selectedConversation) return;
+    dispatch(clearConversationMessagesLocal(selectedConversation.id));
+    toast.success("Chat history cleared.");
+  }, [dispatch, selectedConversation]);
+
+  const handleToggleBlock = useCallback(() => {
+    if (!selectedConversation) return;
+    const nextBlocked = !selectedConversation.isBlocked;
+    dispatch(toggleBlockConversationLocal(selectedConversation.id));
+    toast.info(
+      nextBlocked
+        ? `Blocked ${selectedConversation.participantName}`
+        : `Unblocked ${selectedConversation.participantName}`
+    );
+  }, [dispatch, selectedConversation]);
 
   const handleRetry = useCallback(() => {
     dispatch(setMessagesStatus({ status: "idle", error: null }));
@@ -216,8 +300,18 @@ export function useMessagesService(
   }, [dispatch, refetch]);
 
   const handleContactSupport = useCallback(() => {
-    toast.info("Connecting you with MyKostoma 24/7 Support...");
-  }, []);
+    dispatch(setMessagesStatus({ status: "idle", error: null }));
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: "mykostoma-support",
+        participantHandle: "@mykostoma_support",
+        participantName: "MyKostoma Support",
+        participantRole: "Escrow & Customer Care",
+        participantVerified: true,
+        contextTag: "Official Support Desk",
+      })
+    );
+  }, [dispatch]);
 
   const handleFindService = useCallback(() => {
     router.push("/shop");
@@ -251,6 +345,11 @@ export function useMessagesService(
     selectedConversationId,
     groupedMessages,
     searchQuery,
+    draftMessage,
+    setDraftMessage,
+    composerFocusTrigger,
+    callState,
+    closeCall: handleCloseCall,
     status,
     error,
     isLoading,
@@ -264,10 +363,15 @@ export function useMessagesService(
     createConversation: handleCreateConversation,
     requestQuote: handleRequestQuote,
     scheduleVisit: handleScheduleVisit,
+    audioCall: handleAudioCall,
+    videoCall: handleVideoCall,
+    viewProfile: handleViewProfile,
+    toggleMute: handleToggleMute,
+    clearHistory: handleClearHistory,
+    toggleBlock: handleToggleBlock,
     retry: handleRetry,
     contactSupport: handleContactSupport,
     findService: handleFindService,
     browseProfessionals: handleBrowseProfessionals,
   };
 }
-

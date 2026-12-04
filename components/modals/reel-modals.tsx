@@ -450,6 +450,7 @@ export function ReelPlayerModal({
   activeIndex,
   likedReelIds,
   followedCreatorIds,
+  ownCreatorIds = [],
   onClose,
   onChangeIndex,
   onToggleLike,
@@ -507,6 +508,9 @@ export function ReelPlayerModal({
   const isFollowing = followedCreatorIds.includes(
     currentReel.creatorId.toLowerCase()
   );
+  const isOwnReel = ownCreatorIds.some(
+    (id) => id.toLowerCase() === currentReel.creatorId.toLowerCase()
+  );
 
   return (
     <div
@@ -521,7 +525,7 @@ export function ReelPlayerModal({
         aria-hidden="true"
       />
 
-      <div className="relative z-10 flex items-center gap-3 sm:gap-5 max-w-full">
+      <div className="relative z-10 flex items-center gap-3 sm:gap-5 max-w-full max-h-[90dvh]">
         {reels.length > 1 && (
           <button
             type="button"
@@ -534,9 +538,9 @@ export function ReelPlayerModal({
           </button>
         )}
 
-        <div className="flex items-end gap-3">
+        <div className="flex items-end gap-2.5 sm:gap-3">
           {/* 9:16 Video Frame */}
-          <div className="relative w-72 sm:w-88 aspect-9/16 rounded-2xl overflow-hidden bg-black border border-border/50 shadow-2xl">
+          <div className="relative w-[min(74vw,20rem)] sm:w-88 max-h-[84dvh] aspect-9/16 rounded-2xl overflow-hidden bg-black border border-border/50 shadow-2xl">
             <div className="absolute top-0 left-0 right-0 z-20 h-1 bg-border/30">
               <div
                 className="h-full bg-primary transition-[width] duration-150"
@@ -672,31 +676,33 @@ export function ReelPlayerModal({
               </span>
             </button>
 
-            <button
-              type="button"
-              onClick={() =>
-                onToggleFollow(currentReel.creatorId, currentReel.creatorName)
-              }
-              className="flex flex-col items-center gap-1 cursor-pointer group"
-            >
-              <span
-                className={cn(
-                  "size-11 rounded-full border shadow-md flex items-center justify-center transition-colors",
-                  isFollowing
-                    ? "border-foreground bg-foreground text-background"
-                    : "border-border bg-card text-foreground group-hover:bg-secondary"
-                )}
+            {!isOwnReel && (
+              <button
+                type="button"
+                onClick={() =>
+                  onToggleFollow(currentReel.creatorId, currentReel.creatorName)
+                }
+                className="flex flex-col items-center gap-1 cursor-pointer group"
               >
-                {isFollowing ? (
-                  <Check className="size-5" />
-                ) : (
-                  <Plus className="size-5" />
-                )}
-              </span>
-              <span className="text-[10px] font-bold uppercase text-primary-foreground">
-                {isFollowing ? "Following" : "Follow"}
-              </span>
-            </button>
+                <span
+                  className={cn(
+                    "size-11 rounded-full border shadow-md flex items-center justify-center transition-colors",
+                    isFollowing
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border bg-card text-foreground group-hover:bg-secondary"
+                  )}
+                >
+                  {isFollowing ? (
+                    <Check className="size-5" />
+                  ) : (
+                    <Plus className="size-5" />
+                  )}
+                </span>
+                <span className="text-[10px] font-bold uppercase text-primary-foreground">
+                  {isFollowing ? "Following" : "Follow"}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"

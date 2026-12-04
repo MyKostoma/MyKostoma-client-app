@@ -33,7 +33,18 @@ export function InternalRoutesShell({ children }: InternalRoutesShellProps) {
     effectiveRole === "professional" &&
     (pathname === "/shop" || pathname.startsWith("/shop/"));
 
-  if ((dashboardRoute && isAuthenticated) || isProShopRoute) {
+  const isProOwnProfileRoute =
+    (effectiveRole === "professional" ||
+      (effectiveRole as string) === "premium-vendor" ||
+      (effectiveRole as string) === "vendor") &&
+    isAuthenticated &&
+    (pathname === "/profile" ||
+      pathname === "/profile/edit" ||
+      pathname === "/profile/photo" ||
+      pathname === "/profile/company" ||
+      pathname === "/profile/company/edit");
+
+  if ((dashboardRoute && isAuthenticated) || isProShopRoute || isProOwnProfileRoute) {
     return <DashboardLayout>{children}</DashboardLayout>;
   }
 

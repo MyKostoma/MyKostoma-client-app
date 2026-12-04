@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -9,6 +9,7 @@ import {
   addProShopServiceLocal,
   deleteProShopServiceLocal,
   placeDirectOrderLocal,
+  selectDeletedProServiceIds,
   selectPlacedShopOrders,
   selectProShopActiveTab,
   selectProShopProfile,
@@ -22,6 +23,7 @@ import {
   setProShopStatusFilter,
   toggleProShopServiceStatusLocal,
   toggleSavedServiceLocal,
+  updateProShopProfileLocal,
   updateProShopServiceLocal,
   useCreateDirectOrderMutation,
   useCreateProShopServiceMutation,
@@ -32,6 +34,7 @@ import {
   useToggleSavedShopServiceMutation,
   useUpdateProShopServiceMutation,
 } from "@/store/slices/shopSlice";
+import { selectReceivedReviews } from "@/store/slices/reviewsSlice";
 import type {
   ProShopMainTab,
   ProShopServiceFormValues,
@@ -48,6 +51,7 @@ import {
   DEFAULT_PRO_SHOP_SERVICES,
   DEFAULT_SHOP_SERVICES,
   INITIAL_SHOP_FILTERS,
+  PRO_SHOP_CATEGORY_OPTIONS,
   SHOP_CATEGORIES,
   SHOP_TOP_RATED_PROVIDERS,
 } from "../data";
@@ -384,12 +388,14 @@ export function useProShopHomeService() {
   const activeTab = useAppSelector(selectProShopActiveTab);
   const searchQuery = useAppSelector(selectProShopSearchQuery);
   const statusFilter = useAppSelector(selectProShopStatusFilter);
+  const receivedReviews = useAppSelector(selectReceivedReviews);
 
   const { data: apiServices } = useGetProShopServicesQuery(
     { search: searchQuery, status: statusFilter },
-    { skip: false }
+    { skip: true }
   );
   const [deleteServiceMutation] = useDeleteProShopServiceMutation();
+  const [togglePublishMutation] = useToggleProShopServicePublishMutation();
 
   const allServices = apiServices ?? storeServices;
 
@@ -405,6 +411,7 @@ export function useProShopHomeService() {
 
   const [deletingService, setDeletingService] =
     useState<ProShopServiceItem | null>(null);
+  const [editShopModalOpen, setEditShopModalOpen] = useState(false);
 
   const setActiveTab = (tab: ProShopMainTab) => {
     dispatch(setProShopActiveTab(tab));
@@ -418,8 +425,23 @@ export function useProShopHomeService() {
     dispatch(setProShopStatusFilter(status));
   };
 
+  const handleResetFilters = () => {
+    dispatch(setProShopSearchQuery(""));
+    dispatch(setProShopStatusFilter("all"));
+  };
+
   const handleEditShop = () => {
-    router.push("/settings");
+    setEditShopModalOpen(true);
+  };
+
+  const handleSaveShopProfile = (payload: {
+    shopName: string;
+    location: string;
+    responseTime: string;
+    aboutBio: string;
+  }) => {
+    dispatch(updateProShopProfileLocal(payload));
+    toast.success("Shop profile updated!");
   };
 
   const handleCreateService = () => {
@@ -432,6 +454,25 @@ export function useProShopHomeService() {
 
   const handleEditService = (service: ProShopServiceItem) => {
     router.push(`/shop/service/${encodeURIComponent(service.id)}/edit`);
+  };
+
+  const handleToggleQuickPublish = async (service: ProShopServiceItem) => {
+    const nextStatus: ProShopServiceStatus =
+      service.status === "active" ? "inactive" : "active";
+    try {
+      await togglePublishMutation({
+        id: service.id,
+        status: nextStatus,
+      }).unwrap();
+    } catch {
+      // Fallback handled locally
+    }
+    dispatch(toggleProShopServiceStatusLocal(service.id));
+    toast.success(
+      nextStatus === "active"
+        ? `"${service.title}" is now live in your shop.`
+        : `"${service.title}" has been set to inactive.`
+    );
   };
 
   const handleConfirmDeleteService = async () => {
@@ -451,6 +492,7 @@ export function useProShopHomeService() {
     allServices,
     filteredServices,
     activeServicesCount,
+    receivedReviews,
     activeTab,
     setActiveTab,
     searchQuery,
@@ -459,10 +501,15 @@ export function useProShopHomeService() {
     setStatusFilter,
     deletingService,
     setDeletingService,
+    editShopModalOpen,
+    setEditShopModalOpen,
+    handleResetFilters,
     handleEditShop,
+    handleSaveShopProfile,
     handleCreateService,
     handleOpenService,
     handleEditService,
+    handleToggleQuickPublish,
     handleConfirmDeleteService,
   };
 }
@@ -471,19 +518,27 @@ export function useProShopServiceManagement(serviceId: string) {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const storeServices = useAppSelector(selectProShopServices);
+  const deletedIds = useAppSelector(selectDeletedProServiceIds);
   const [togglePublishMutation] = useToggleProShopServicePublishMutation();
   const [deleteServiceMutation] = useDeleteProShopServiceMutation();
 
-  const service = useMemo<ProShopServiceItem>(() => {
-    return (
+  const isDeleted = deletedIds.some(
+    (id) => id.toLowerCase() === serviceId.toLowerCase()
+  );
+
+  const matchedService = useMemo<ProShopServiceItem | null>(() => {
+    if (isDeleted) return null;
+    const found =
       findProShopServiceById(storeServices, serviceId) ??
-      findProShopServiceById(DEFAULT_PRO_SHOP_SERVICES, serviceId) ??
-      DEFAULT_PRO_SHOP_SERVICES[DEFAULT_PRO_SHOP_SERVICES.length - 1]
-    );
-  }, [storeServices, serviceId]);
+      findProShopServiceById(DEFAULT_PRO_SHOP_SERVICES, serviceId);
+    return found ?? null;
+  }, [isDeleted, storeServices, serviceId]);
+
+  const service = matchedService ?? DEFAULT_PRO_SHOP_SERVICES[0];
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [analyticsModalOpen, setAnalyticsModalOpen] = useState(false);
 
   const handleBackToShop = () => {
     router.push("/shop");
@@ -525,20 +580,38 @@ export function useProShopServiceManagement(serviceId: string) {
   };
 
   const handleViewAnalytics = () => {
-    toast.info(`Detailed analytics for "${service.title}" coming soon.`);
+    setAnalyticsModalOpen(true);
+  };
+
+  const handleCopyShareLink = async () => {
+    const target = `/shop/service/${encodeURIComponent(service.id)}`;
+    const shareUrl =
+      typeof window !== "undefined" ? `${window.location.origin}${target}` : target;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(shareUrl);
+      }
+      toast.success("Service link copied to clipboard!");
+    } catch {
+      toast.success("Service link ready to share!");
+    }
   };
 
   return {
+    isMissing: matchedService === null,
     service,
     activeImageIndex,
     setActiveImageIndex,
     deleteModalOpen,
     setDeleteModalOpen,
+    analyticsModalOpen,
+    setAnalyticsModalOpen,
     handleBackToShop,
     handleEditService,
     handleTogglePublish,
     handleConfirmDelete,
     handleViewAnalytics,
+    handleCopyShareLink,
   };
 }
 
@@ -546,33 +619,54 @@ export function useProShopServiceFormService(serviceId?: string) {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const storeServices = useAppSelector(selectProShopServices);
+  const deletedIds = useAppSelector(selectDeletedProServiceIds);
   const [createMutation] = useCreateProShopServiceMutation();
   const [updateMutation] = useUpdateProShopServiceMutation();
 
+  const isDeleted =
+    Boolean(serviceId) &&
+    deletedIds.some((id) => id.toLowerCase() === serviceId!.toLowerCase());
+
   const existingService = useMemo(
     () =>
-      serviceId
+      serviceId && !isDeleted
         ? findProShopServiceById(storeServices, serviceId) ??
           findProShopServiceById(DEFAULT_PRO_SHOP_SERVICES, serviceId)
         : undefined,
-    [storeServices, serviceId]
+    [isDeleted, storeServices, serviceId]
   );
 
-  const [values, setValues] = useState<ProShopServiceFormValues>(() => {
-    if (existingService) {
-      return {
-        title: existingService.title,
-        category: existingService.category,
-        deliveryValue: existingService.deliveryValue,
-        deliveryUnit: existingService.deliveryUnit,
-        description: existingService.fullDescription,
-        price: String(existingService.price),
-        coverImageUrl: existingService.coverImageUrl,
-        galleryImages: existingService.galleryImages,
-      };
-    }
-    return INITIAL_PRO_SERVICE_FORM_VALUES;
-  });
+  const mapServiceToFormValues = (
+    svc?: ProShopServiceItem
+  ): ProShopServiceFormValues => {
+    if (!svc) return INITIAL_PRO_SERVICE_FORM_VALUES;
+    const isStandardCat = (PRO_SHOP_CATEGORY_OPTIONS as readonly string[]).includes(
+      svc.category
+    );
+    return {
+      title: svc.title,
+      category: isStandardCat ? svc.category : "Others",
+      customCategory: isStandardCat ? "" : svc.category,
+      packageLabel: svc.packageLabel,
+      revisionsLabel: svc.revisionsLabel,
+      deliveryValue: svc.deliveryValue,
+      deliveryUnit: svc.deliveryUnit,
+      description: svc.fullDescription,
+      price: String(svc.price),
+      coverImageUrl: svc.coverImageUrl,
+      galleryImages: svc.galleryImages.filter(
+        (img) => img !== svc.coverImageUrl
+      ),
+    };
+  };
+
+  const [values, setValues] = useState<ProShopServiceFormValues>(() =>
+    mapServiceToFormValues(existingService)
+  );
+
+  useEffect(() => {
+    setValues(mapServiceToFormValues(existingService));
+  }, [existingService?.id]);
 
   const [publishedService, setPublishedService] =
     useState<ProShopServiceItem | null>(null);
@@ -585,15 +679,42 @@ export function useProShopServiceFormService(serviceId?: string) {
     }
   };
 
-  const handleSave = async (status: ProShopServiceStatus) => {
+  const handleSave = async (targetStatus: ProShopServiceStatus, preserveStatusOnEdit = false) => {
     if (!values.title.trim()) {
       toast.error("Please enter a service title.");
       return;
     }
+    if (!values.category.trim()) {
+      toast.error("Please select a category.");
+      return;
+    }
+    if (values.category === "Others" && !values.customCategory?.trim()) {
+      toast.error("Please enter your custom category name.");
+      return;
+    }
+    const numericDelivery = Number(values.deliveryValue.replace(/[^0-9]/g, ""));
+    if (!numericDelivery || numericDelivery <= 0) {
+      toast.error("Please enter a valid delivery duration greater than 0.");
+      return;
+    }
+    if (!values.description.trim()) {
+      toast.error("Please provide a description of what this service includes.");
+      return;
+    }
+    const numericPrice = Number(String(values.price).replace(/[^0-9.]/g, ""));
+    if (!numericPrice || numericPrice <= 0) {
+      toast.error("Please enter a valid price greater than ₦0.");
+      return;
+    }
+
+    const finalStatus =
+      existingService && preserveStatusOnEdit
+        ? existingService.status
+        : targetStatus;
 
     const builtService = buildProShopServiceFromForm(
       values,
-      status,
+      finalStatus,
       existingService
     );
 
@@ -602,10 +723,10 @@ export function useProShopServiceFormService(serviceId?: string) {
         await updateMutation({
           id: existingService.id,
           values,
-          status,
+          status: finalStatus,
         }).unwrap();
       } else {
-        await createMutation({ values, status }).unwrap();
+        await createMutation({ values, status: finalStatus }).unwrap();
       }
     } catch {
       // Fallback to local state persistence
@@ -613,11 +734,14 @@ export function useProShopServiceFormService(serviceId?: string) {
 
     if (existingService) {
       dispatch(updateProShopServiceLocal(builtService));
-    } else {
-      dispatch(addProShopServiceLocal(builtService));
+      toast.success(`"${builtService.title}" updated!`);
+      router.push(`/shop/service/${encodeURIComponent(builtService.id)}`);
+      return;
     }
 
-    if (status === "draft") {
+    dispatch(addProShopServiceLocal(builtService));
+
+    if (finalStatus === "draft") {
       toast.success(`"${builtService.title}" saved as draft.`);
       router.push("/shop");
       return;
@@ -639,6 +763,21 @@ export function useProShopServiceFormService(serviceId?: string) {
     router.push(`/shop/service/${encodeURIComponent(publishedService.id)}`);
   };
 
+  const handleCopyPublishedLink = async () => {
+    if (!publishedService) return;
+    const target = `/shop/service/${encodeURIComponent(publishedService.id)}`;
+    const shareUrl =
+      typeof window !== "undefined" ? `${window.location.origin}${target}` : target;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(shareUrl);
+      }
+      toast.success("Service link copied to clipboard!");
+    } catch {
+      toast.success("Service link ready to share!");
+    }
+  };
+
   return {
     isEditing: Boolean(existingService),
     existingService,
@@ -646,10 +785,12 @@ export function useProShopServiceFormService(serviceId?: string) {
     setValues,
     publishedService,
     handleCancel,
-    handleSaveDraft: () => handleSave("draft"),
-    handlePublishService: () => handleSave("active"),
+    handleSaveDraft: () => handleSave("draft", false),
+    handlePublishService: () =>
+      handleSave("active", Boolean(existingService)),
     handleGoToMyShop,
     handleViewPublishedService,
+    handleCopyPublishedLink,
   };
 }
 

@@ -8,6 +8,7 @@ import {
   Star,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/form-fields";
 import { FallbackImage } from "@/components/ui/fallback-image";
 import { cn } from "@/lib/utils";
 import type {
@@ -23,6 +24,7 @@ export interface ProOrderReviewFormProps {
   onSubmit: () => void;
   onMessageConsumer: () => void;
   onContactSupport: () => void;
+  onOpenGuidelines?: () => void;
 }
 
 export function ProOrderReviewForm({
@@ -33,6 +35,7 @@ export function ProOrderReviewForm({
   onSubmit,
   onMessageConsumer,
   onContactSupport,
+  onOpenGuidelines,
 }: ProOrderReviewFormProps) {
   const firstName = order.consumerName.split(" ")[0] || order.consumerName;
 
@@ -72,7 +75,7 @@ export function ProOrderReviewForm({
                       className={cn(
                         "size-7 transition-colors",
                         filled
-                          ? "text-primary fill-primary"
+                          ? "text-warning fill-warning"
                           : "text-muted-foreground/35"
                       )}
                     />
@@ -107,7 +110,7 @@ export function ProOrderReviewForm({
                         className={cn(
                           "size-4 transition-colors",
                           filled
-                            ? "text-primary fill-primary"
+                            ? "text-warning fill-warning"
                             : "text-muted-foreground/35"
                         )}
                       />
@@ -141,7 +144,7 @@ export function ProOrderReviewForm({
                         className={cn(
                           "size-4 transition-colors",
                           filled
-                            ? "text-primary fill-primary"
+                            ? "text-warning fill-warning"
                             : "text-muted-foreground/35"
                         )}
                       />
@@ -178,19 +181,16 @@ export function ProOrderReviewForm({
             </div>
           </div>
 
-          <label className="rounded-xl border border-border/70 bg-secondary/35 px-4 py-3.5 flex items-center gap-3 cursor-pointer select-none">
-            <input
-              type="checkbox"
+          <div className="rounded-xl border border-border/70 bg-secondary/35 px-4 py-3.5">
+            <Checkbox
+              id="pro-review-recommend"
               checked={values.wouldRecommend}
-              onChange={(e) =>
-                onChange({ ...values, wouldRecommend: e.target.checked })
+              onCheckedChange={(checked) =>
+                onChange({ ...values, wouldRecommend: Boolean(checked) })
               }
-              className="size-4 rounded accent-foreground cursor-pointer"
+              label="I would recommend working with this consumer again"
             />
-            <span className="text-xs font-semibold text-foreground">
-              I would recommend working with this consumer again
-            </span>
-          </label>
+          </div>
 
           <div className="pt-2 flex flex-col-reverse sm:flex-row items-center justify-end gap-3">
             <Button
@@ -279,7 +279,7 @@ export function ProOrderReviewForm({
 
             <button
               type="button"
-              onClick={onContactSupport}
+              onClick={onOpenGuidelines ?? onContactSupport}
               className="text-xs font-bold text-background underline underline-offset-4 hover:opacity-80 transition-opacity cursor-pointer"
             >
               Review Guidelines

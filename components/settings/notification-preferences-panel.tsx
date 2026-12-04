@@ -4,7 +4,7 @@ import type { FormEvent } from "react";
 import Link from "next/link";
 import { ChevronRight, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, Switch } from "@/components/ui/form-fields";
+import { Checkbox, Select, Switch } from "@/components/ui/form-fields";
 import type {
   NotificationCategoryKey,
   NotificationChannelKey,
@@ -159,15 +159,14 @@ export function NotificationPreferencesPanel({
         </h3>
 
         <div className="flex flex-wrap items-center gap-4">
-          <label className="inline-flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-foreground cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={preferences.quietHours.enabled}
-              onChange={(e) => onToggleQuietHours(e.target.checked)}
-              className="size-4 rounded accent-primary cursor-pointer"
-            />
-            <span>Enable Quiet Hours</span>
-          </label>
+          <Checkbox
+            id="settings-quiet-hours"
+            checked={preferences.quietHours.enabled}
+            onCheckedChange={(checked) =>
+              onToggleQuietHours(Boolean(checked))
+            }
+            label="Enable Quiet Hours"
+          />
 
           <div className="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
             <span className="text-[10px] font-bold uppercase tracking-wider">

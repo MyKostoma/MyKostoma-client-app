@@ -5,17 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, ChevronRight, HelpCircle, Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import {
-  clearNotifications,
-  markAllNotificationsAsRead,
-  markNotificationAsRead,
-  removeNotification,
-  resetMockNotifications,
-  selectNotifications,
-  selectUnreadNotificationsCount,
-} from "@/store/slices/uiSlice";
 import { NotificationModal } from "@/components/modals/notification-modal";
+import { useNotificationModalService } from "@/features/notifications/services/notificationsApi";
 import { useDashboardMobileMenu } from "@/providers/dashboard-top-bar-context";
 import type { ProfessionalWalletTopBarProps } from "../types";
 
@@ -30,9 +21,15 @@ export function ProfessionalWalletTopBar({
   const router = useRouter();
   const contextMenuClick = useDashboardMobileMenu();
   const effectiveMenuClick = onMenuClick ?? contextMenuClick;
-  const dispatch = useAppDispatch();
-  const notifications = useAppSelector(selectNotifications);
-  const unreadNotifs = useAppSelector(selectUnreadNotificationsCount);
+  const {
+    notifications,
+    unreadCount,
+    markAsRead,
+    markAllAsRead,
+    archiveNotification,
+    clearAll,
+    restoreMock,
+  } = useNotificationModalService();
   const [notificationModalOpen, setNotificationModalOpen] = useState(false);
 
   const handleHelpClick = () => {
@@ -121,7 +118,7 @@ export function ProfessionalWalletTopBar({
             className="relative size-9 rounded-xl border border-border bg-card hover:bg-secondary/60 text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer"
           >
             <Bell className="size-4" />
-            {(unreadNotifs > 0 || notifications.length > 0) && (
+            {unreadCount > 0 && (
               <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
             )}
           </button>
@@ -130,11 +127,11 @@ export function ProfessionalWalletTopBar({
             isOpen={notificationModalOpen}
             onClose={() => setNotificationModalOpen(false)}
             notifications={notifications}
-            onMarkAsRead={(id) => dispatch(markNotificationAsRead(id))}
-            onMarkAllAsRead={() => dispatch(markAllNotificationsAsRead())}
-            onRemoveNotification={(id) => dispatch(removeNotification(id))}
-            onClearAll={() => dispatch(clearNotifications())}
-            onRestoreMock={() => dispatch(resetMockNotifications())}
+            onMarkAsRead={markAsRead}
+            onMarkAllAsRead={markAllAsRead}
+            onRemoveNotification={archiveNotification}
+            onClearAll={clearAll}
+            onRestoreMock={restoreMock}
           />
         </div>
 

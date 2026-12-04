@@ -17,6 +17,7 @@ import type {
 
 export interface ProSubmitQuoteFormProps {
   request: ProfessionalRequestItem;
+  isEditing?: boolean;
   values: ProfessionalSubmitQuoteFormValues;
   totalMilestoneAllocationFormatted: string;
   onChange: (values: ProfessionalSubmitQuoteFormValues) => void;
@@ -33,6 +34,7 @@ export interface ProSubmitQuoteFormProps {
 
 export function ProSubmitQuoteForm({
   request,
+  isEditing = false,
   values,
   totalMilestoneAllocationFormatted,
   onChange,
@@ -56,11 +58,12 @@ export function ProSubmitQuoteForm({
 
         <div>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground">
-            Submit Your Quote
+            {isEditing ? "Edit Your Quote" : "Submit Your Quote"}
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Provide a detailed breakdown of your services and cost for the
-            client.
+            {isEditing
+              ? "Update your pricing breakdown and proposal timeline before the client responds."
+              : "Provide a detailed breakdown of your services and cost for the client."}
           </p>
         </div>
       </div>
@@ -171,22 +174,33 @@ export function ProSubmitQuoteForm({
               {values.milestones.map((milestone, idx) => (
                 <div
                   key={milestone.id}
-                  className="rounded-xl border border-border/70 bg-secondary/35 p-4 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
+                  className="rounded-xl border border-border/70 bg-secondary/35 p-4 flex flex-col sm:grid sm:grid-cols-12 gap-3 sm:items-end"
                 >
                   <div className="sm:col-span-7 space-y-1.5">
-                    <label
-                      htmlFor={`milestone-name-${milestone.id}`}
-                      className="block text-[9px] font-bold uppercase tracking-wider text-muted-foreground"
-                    >
-                      MILESTONE NAME
-                    </label>
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor={`milestone-name-${milestone.id}`}
+                        className="block text-[9px] font-bold uppercase tracking-wider text-muted-foreground"
+                      >
+                        MILESTONE NAME
+                      </label>
+                      <button
+                        type="button"
+                        aria-label="Remove milestone"
+                        disabled={values.milestones.length <= 1}
+                        onClick={() => onRemoveMilestone(milestone.id)}
+                        className="sm:hidden p-1 rounded-md text-muted-foreground hover:text-error disabled:opacity-40 cursor-pointer"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
                     <input
                       id={`milestone-name-${milestone.id}`}
                       type="text"
                       placeholder={
                         idx === 0
                           ? "Initial Deposit & Material Sourcing"
-                          : "e.g. Completion of Wiring"
+                          : "e.g. Completion of Milestone"
                       }
                       value={milestone.name}
                       onChange={(e) =>
@@ -219,7 +233,7 @@ export function ProSubmitQuoteForm({
                     />
                   </div>
 
-                  <div className="sm:col-span-1 flex justify-end">
+                  <div className="hidden sm:flex sm:col-span-1 justify-end">
                     <button
                       type="button"
                       aria-label="Remove milestone"
@@ -257,7 +271,7 @@ export function ProSubmitQuoteForm({
                 onClick={onSubmit}
                 className="w-full h-11 rounded-xl text-xs sm:text-sm font-bold shadow-xs"
               >
-                Submit Quote
+                {isEditing ? "Save Updated Quote" : "Submit Quote"}
               </Button>
             </div>
             <div className="sm:col-span-4">

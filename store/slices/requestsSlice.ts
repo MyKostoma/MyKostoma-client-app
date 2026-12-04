@@ -37,6 +37,8 @@ const initialState: RequestsState = {
     category: "all",
     budgetRange: "any",
     location: "all",
+    searchQuery: "",
+    savedOnly: false,
   },
   proCurrentPage: 1,
 };
@@ -215,6 +217,8 @@ const requestsSlice = createSlice({
         category: "all",
         budgetRange: "any",
         location: "all",
+        searchQuery: "",
+        savedOnly: false,
       };
       state.proCurrentPage = 1;
     },

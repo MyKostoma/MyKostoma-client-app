@@ -32,7 +32,7 @@ export function DisputesTabs({
   ];
 
   return (
-    <div className="sticky top-16 z-10 md:static md:z-auto -mx-4 px-4 py-2 md:mx-0 md:px-0 md:py-0 bg-background/90 md:bg-transparent backdrop-blur-xs md:backdrop-blur-none">
+    <div className="sticky top-0 z-10 md:static md:z-auto -mx-4 px-4 py-2 md:mx-0 md:px-0 md:py-0 bg-background/90 md:bg-transparent backdrop-blur-xs md:backdrop-blur-none">
       {/* Mobile sticky floating pill nav */}
       <div
         role="tablist"

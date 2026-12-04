@@ -140,16 +140,26 @@ export function useReviewsDashboardService() {
     sortBy,
   ]);
 
+  const roleFilteredPendingOrders = useMemo(
+    () =>
+      pendingOrders.filter((item) =>
+        effectiveRole === "professional"
+          ? item.targetRole === "consumer"
+          : item.targetRole === "professional"
+      ),
+    [effectiveRole, pendingOrders]
+  );
+
   const filteredPendingOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return pendingOrders;
-    return pendingOrders.filter((order) =>
+    if (!q) return roleFilteredPendingOrders;
+    return roleFilteredPendingOrders.filter((order) =>
       [order.recipientName, order.serviceTitle, order.orderCode]
         .join(" ")
         .toLowerCase()
         .includes(q)
     );
-  }, [pendingOrders, searchQuery]);
+  }, [roleFilteredPendingOrders, searchQuery]);
 
   const paginatedReviews = useMemo(
     () => paginateReviews(filteredReviews, currentPage, REVIEWS_PAGE_SIZE),
@@ -164,6 +174,9 @@ export function useReviewsDashboardService() {
   const handleTabChange = useCallback(
     (tab: ReviewsTabId) => {
       setActiveTab(tab);
+      if (tab === "pending") {
+        setFilterOpen(false);
+      }
       setCurrentPage(1);
       router.replace(`/reviews?tab=${tab}`, { scroll: false });
     },
@@ -338,7 +351,7 @@ export function useReviewsDashboardService() {
     activeTab,
     receivedCount: receivedReviews.length,
     givenCount: givenReviews.length,
-    pendingCount: pendingOrders.length,
+    pendingCount: roleFilteredPendingOrders.length,
     kpiSummary,
     searchQuery,
     filterOpen,
@@ -477,6 +490,14 @@ export function useReviewDetailService(reviewId: string) {
 
   const handleConfirmEditRequest = useCallback(
     async (payload: { revisedText: string; reason: string }) => {
+      dispatch(
+        requestResponseEditLocal({
+          reviewId: review.id,
+          revisedText: payload.revisedText,
+          reason: payload.reason,
+        })
+      );
+      setEditRequestModalOpen(false);
       try {
         await requestResponseEditMutation({
           reviewId: review.id,
@@ -484,10 +505,8 @@ export function useReviewDetailService(reviewId: string) {
           reason: payload.reason,
         }).unwrap();
       } catch {
-        // Fallback persists locally
+        // Optimistic local state already updated
       }
-      dispatch(requestResponseEditLocal({ reviewId: review.id }));
-      setEditRequestModalOpen(false);
       toast.success("Edit request submitted to MyKostoma Support.");
     },
     [dispatch, requestResponseEditMutation, review.id]

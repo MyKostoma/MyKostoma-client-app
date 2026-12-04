@@ -1,11 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import {
   CheckCircle2,
   ExternalLink,
   Headset,
   MapPin,
   Star,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FallbackImage } from "@/components/ui/fallback-image";
@@ -30,12 +32,9 @@ export function ProQuotationDetailCompleted({
   onGoToOrder,
   onContactSupport,
 }: ProQuotationDetailCompletedProps) {
-  const orderCode = quotation.orderCode || "ORD-5521";
-  const photos = quotation.completionPhotos ?? [
-    "BEFORE PHOTO",
-    "AFTER PHOTO 1",
-    "AFTER PHOTO 2",
-  ];
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const orderCode = quotation.orderCode || "ORD-2026-089";
+  const photos = quotation.completionPhotos ?? [];
   const review = quotation.clientReview ?? {
     clientName: quotation.consumerName,
     verifiedLabel: "Verified Client",
@@ -48,7 +47,7 @@ export function ProQuotationDetailCompleted({
     <div className="space-y-6">
       <div className="rounded-xl border border-success/25 bg-success-bg/80 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3.5">
-          <div className="size-8 rounded-full bg-success text-white flex items-center justify-center shrink-0">
+          <div className="size-8 rounded-full bg-success text-success-foreground flex items-center justify-center shrink-0">
             <CheckCircle2 className="size-4" />
           </div>
           <div className="space-y-0.5">
@@ -170,18 +169,40 @@ export function ProQuotationDetailCompleted({
                   "All requested areas were cleaned to standard. Bathrooms were sanitized, and kitchen cabinets were cleared and wiped as requested. Additional stain removal was performed on the balcony tiles at no extra cost. Client inspected and signed off on site."}
               </p>
 
-              <div className="grid grid-cols-3 gap-3 sm:gap-4">
-                {photos.map((photoLabel, idx) => (
-                  <div
-                    key={idx}
-                    className="aspect-square rounded-xl border border-border bg-secondary/40 flex items-center justify-center p-2 text-center"
-                  >
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                      {photoLabel}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              {photos.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+                  {photos.map((photoSrc, idx) => {
+                    const isUrl =
+                      photoSrc.startsWith("http") ||
+                      photoSrc.startsWith("data:") ||
+                      photoSrc.startsWith("/");
+                    return isUrl ? (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setLightboxUrl(photoSrc)}
+                        className="group relative aspect-square rounded-xl border border-border bg-secondary/40 overflow-hidden cursor-pointer"
+                      >
+                        <FallbackImage
+                          src={photoSrc}
+                          alt={`Completion photo ${idx + 1}`}
+                          fallbackType="portfolio"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                        />
+                      </button>
+                    ) : (
+                      <div
+                        key={idx}
+                        className="aspect-square rounded-xl border border-border bg-secondary/40 flex items-center justify-center p-2 text-center"
+                      >
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          {photoSrc}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -294,6 +315,35 @@ export function ProQuotationDetailCompleted({
         metrics={historicalKpis}
         sectionTitle="HISTORICAL PERFORMANCE"
       />
+
+      {lightboxUrl && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
+          onClick={() => setLightboxUrl(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="relative max-w-2xl w-full rounded-2xl overflow-hidden bg-card border border-border shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxUrl(null)}
+              aria-label="Close photo preview"
+              className="absolute top-3 right-3 z-10 size-9 rounded-full bg-card/90 border border-border text-foreground flex items-center justify-center cursor-pointer"
+            >
+              <X className="size-4" />
+            </button>
+            <FallbackImage
+              src={lightboxUrl}
+              alt="Completion photo full preview"
+              fallbackType="portfolio"
+              className="w-full max-h-[75vh] object-contain bg-secondary"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

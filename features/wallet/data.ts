@@ -6,6 +6,7 @@ import type {
   ProWalletSummary,
   ProWalletTransactionItem,
   ProWithdrawalSession,
+  SavedPaymentCard,
   WalletBalanceSummary,
   WalletBankTransferDetails,
   WalletFundingSession,
@@ -22,6 +23,23 @@ export const DEFAULT_WALLET_SUMMARY: WalletBalanceSummary = {
 };
 
 export const WALLET_QUICK_AMOUNTS: number[] = [5000, 10000, 20000, 50000];
+
+export const DEFAULT_SAVED_CARDS: SavedPaymentCard[] = [
+  {
+    id: "card-visa-4242",
+    brand: "Visa",
+    last4: "4242",
+    expiry: "09/28",
+    holderName: "ALEX MORGAN",
+  },
+  {
+    id: "card-mc-8819",
+    brand: "Mastercard",
+    last4: "8819",
+    expiry: "04/27",
+    holderName: "ALEX MORGAN",
+  },
+];
 
 export const DEFAULT_BANK_TRANSFER_DETAILS: WalletBankTransferDetails = {
   bankName: "Providus Bank",
@@ -162,17 +180,17 @@ export const DEFAULT_WALLET_TRANSACTIONS: WalletTransactionItem[] = [
 ];
 
 export const DEFAULT_WALLET_FILTERS: WalletTransactionFiltersState = {
-  dateRange: "Jan 01, 2026 - May 12, 2026",
+  dateRange: "All Time",
   type: "all",
   status: "all",
   searchQuery: "",
 };
 
 export const WALLET_DATE_RANGE_OPTIONS: SelectOption[] = [
-  { value: "Jan 01, 2026 - May 12, 2026", label: "Jan 01, 2026 - May 12, 2026" },
+  { value: "All Time", label: "All Time" },
   { value: "Last 30 Days", label: "Last 30 Days" },
   { value: "Last 90 Days", label: "Last 90 Days" },
-  { value: "All Time", label: "All Time" },
+  { value: "Jan 01, 2026 - May 12, 2026", label: "Jan 01, 2026 - May 12, 2026" },
 ];
 
 export const WALLET_TRANSACTION_TYPE_OPTIONS: SelectOption[] = [

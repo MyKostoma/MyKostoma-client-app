@@ -1,5 +1,7 @@
 "use client";
 
+import { ReceiptModal } from "@/components/modals/receipt-modal";
+
 import { useSearchParams } from "next/navigation";
 import { ProWithdrawStatusCard } from "@/components/wallet/professional/pro-withdraw-status-card";
 import { ProfessionalWalletTopBar } from "@/components/layouts/top-bars/wallet/professional-wallet-top-bar";
@@ -33,6 +35,8 @@ export function WalletWithdrawStatusView({
     handleTryAgain,
     handleCheckPayoutSettings,
     handleContactSupport,
+    receiptData,
+    handleCloseReceipt,
   } = useProWithdrawStatusService(resolvedInitialStatus);
 
   const breadcrumbs =
@@ -71,6 +75,11 @@ export function WalletWithdrawStatusView({
           onContactSupport={handleContactSupport}
         />
       </div>
+      <ReceiptModal
+        isOpen={Boolean(receiptData)}
+        receipt={receiptData}
+        onClose={handleCloseReceipt}
+      />
     </>
   );
 }

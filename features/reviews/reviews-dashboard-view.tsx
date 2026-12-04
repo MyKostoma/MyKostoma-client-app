@@ -74,6 +74,7 @@ export function ReviewsDashboardView() {
           onSearchChange={handleSearchChange}
           filterOpen={filterOpen}
           activeFilterCount={activeFilterCount}
+          showFilterButton={activeTab !== "pending"}
           onToggleFilters={() => setFilterOpen((prev) => !prev)}
         />
       </DashboardTopBarSlot>
@@ -90,21 +91,23 @@ export function ReviewsDashboardView() {
             />
           </div>
 
-          <Button
-            type="button"
-            variant={filterOpen || activeFilterCount > 0 ? "secondary" : "outline"}
-            size="sm"
-            onClick={() => setFilterOpen((prev) => !prev)}
-            leadingIcon={<SlidersHorizontal className="size-3.5" />}
-            className="h-9 px-3.5 rounded-lg text-xs font-semibold shrink-0"
-          >
-            <span>Filter</span>
-            {activeFilterCount > 0 && (
-              <span className="ml-1 inline-flex items-center justify-center size-4 rounded-full bg-primary text-primary-foreground text-[10px] font-bold">
-                {activeFilterCount}
-              </span>
-            )}
-          </Button>
+          {activeTab !== "pending" && (
+            <Button
+              type="button"
+              variant={filterOpen || activeFilterCount > 0 ? "secondary" : "outline"}
+              size="sm"
+              onClick={() => setFilterOpen((prev) => !prev)}
+              leadingIcon={<SlidersHorizontal className="size-3.5" />}
+              className="h-9 px-3.5 rounded-lg text-xs font-semibold shrink-0"
+            >
+              <span>Filter</span>
+              {activeFilterCount > 0 && (
+                <span className="ml-1 inline-flex items-center justify-center size-4 rounded-full bg-primary text-primary-foreground text-[10px] font-bold">
+                  {activeFilterCount}
+                </span>
+              )}
+            </Button>
+          )}
         </div>
 
         {/* Navigation Tabs */}

@@ -9,15 +9,8 @@ import { selectCurrentUser } from "@/store/slices/authSlice";
 import {
   selectTheme,
   setTheme,
-  selectNotifications,
-  selectUnreadNotificationsCount,
-  markNotificationAsRead,
-  markAllNotificationsAsRead,
-  removeNotification,
-  clearNotifications,
-  resetMockNotifications,
 } from "@/store/slices/uiSlice";
-import { NotificationModal } from "@/components/modals/notification-modal";
+import { selectNotificationsUnreadCount } from "@/store/slices/notificationsSlice";
 
 export interface TopBarUtilitiesProps {
   showNotifications?: boolean;
@@ -35,11 +28,9 @@ export function TopBarUtilities({
   const dispatch = useAppDispatch();
   const user = useAppSelector(selectCurrentUser);
   const currentTheme = useAppSelector(selectTheme);
-  const notifications = useAppSelector(selectNotifications);
-  const unreadNotifs = useAppSelector(selectUnreadNotificationsCount);
+  const unreadNotifs = useAppSelector(selectNotificationsUnreadCount);
 
   const [isDark, setIsDark] = useState(false);
-  const [notificationModalOpen, setNotificationModalOpen] = useState(false);
 
   useEffect(() => {
     setIsDark(document.documentElement.classList.contains("dark"));

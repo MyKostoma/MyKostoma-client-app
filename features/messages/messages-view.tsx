@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { DashboardTopBarSlot } from "@/providers/dashboard-top-bar-context";
 import { MessagesTopBar } from "@/components/layouts/top-bars/messages/messages-top-bar";
@@ -9,6 +10,8 @@ import { ChatThreadPane } from "@/components/messages/chat-thread-pane";
 import { MessagesEmptyState } from "@/components/messages/messages-empty-state";
 import { MessagesErrorState } from "@/components/messages/messages-error-state";
 import { NewConversationModal } from "@/components/modals/new-conversation-modal";
+import { ChatCallModal } from "@/components/modals/chat-call-modal";
+import { ChatContactInfoModal } from "@/components/modals/chat-contact-info-modal";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useMessagesService } from "./services/messagesApi";
@@ -27,6 +30,11 @@ export function MessagesView({
     selectedConversationId,
     groupedMessages,
     searchQuery,
+    draftMessage,
+    setDraftMessage,
+    composerFocusTrigger,
+    callState,
+    closeCall,
     error,
     isFailed,
     isNewConversationModalOpen,
@@ -38,11 +46,23 @@ export function MessagesView({
     createConversation,
     requestQuote,
     scheduleVisit,
+    audioCall,
+    videoCall,
+    viewProfile,
+    toggleMute,
+    clearHistory,
+    toggleBlock,
     retry,
     contactSupport,
     findService,
     browseProfessionals,
   } = useMessagesService(initialConversations, initialSelectedConversationId);
+
+  const [isContactInfoOpen, setIsContactInfoOpen] = useState(false);
+
+  useEffect(() => {
+    setIsContactInfoOpen(false);
+  }, [selectedConversationId]);
 
   return (
     <>
@@ -110,10 +130,20 @@ export function MessagesView({
                 <ChatThreadPane
                   conversation={selectedConversation}
                   groupedMessages={groupedMessages}
+                  draftText={draftMessage}
+                  onDraftChange={setDraftMessage}
+                  composerFocusTrigger={composerFocusTrigger}
                   onBackToList={() => selectConversation(null)}
+                  onOpenContactInfo={() => setIsContactInfoOpen(true)}
                   onSendMessage={sendMessage}
                   onRequestQuote={requestQuote}
                   onScheduleVisit={scheduleVisit}
+                  onAudioCall={audioCall}
+                  onVideoCall={videoCall}
+                  onViewProfile={viewProfile}
+                  onToggleMute={toggleMute}
+                  onClearHistory={clearHistory}
+                  onToggleBlock={toggleBlock}
                 />
               ) : (
                 <MessagesNoSelection />
@@ -126,11 +156,34 @@ export function MessagesView({
       <NewConversationModal
         isOpen={isNewConversationModalOpen}
         onClose={closeNewConversationModal}
+        existingConversations={rawConversations}
         onCreateConversation={createConversation}
+      />
+
+      {selectedConversation && (
+        <ChatCallModal
+          isOpen={callState.isOpen}
+          mode={callState.mode}
+          participantName={selectedConversation.participantName}
+          participantRole={selectedConversation.participantRole}
+          avatarUrl={selectedConversation.avatarUrl}
+          avatarInitials={selectedConversation.avatarInitials}
+          onClose={closeCall}
+        />
+      )}
+
+      <ChatContactInfoModal
+        isOpen={isContactInfoOpen}
+        conversation={selectedConversation}
+        onClose={() => setIsContactInfoOpen(false)}
+        onViewProfile={viewProfile}
+        onAudioCall={audioCall}
+        onVideoCall={videoCall}
+        onToggleMute={toggleMute}
+        onToggleBlock={toggleBlock}
       />
     </>
   );
 }
 
 export default MessagesView;
-

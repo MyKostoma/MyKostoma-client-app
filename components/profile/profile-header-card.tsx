@@ -36,23 +36,30 @@ export function ProfileHeaderCard({
   onToggleMessaging,
   messageText,
   onMessageTextChange,
+  messageAttachments,
+  onAttachFiles,
+  onRemoveAttachment,
   onSendMessage,
   onEditProfileClick,
   onEditPhotoClick,
   onShareProfileClick,
   onTogglePreviewAsClient,
+  onToggleAvailability,
   showTabs = false,
   className,
 }: ProfileHeaderCardProps) {
   const isCompanyProfile = profile.verificationType === "company";
   const showBioBlock = !(isCompanyProfile && activeTab === "overview");
   const tabsToRender = isCompanyProfile ? COMPANY_PROFILE_TABS : PROFILE_TABS;
+  const isAvailable = isCompanyProfile
+    ? (companyDetails?.isCurrentlyOpen ?? true)
+    : (profile.isAvailableForWork ?? true);
 
   return (
     <section
       aria-label={`${profile.name} profile overview`}
       className={cn(
-        "w-full rounded-t-2xl border-t border-r border-l border-border bg-card overflow-hidden shadow-2xs transition-all",
+        "w-full rounded-2xl sm:rounded-b-none border sm:border-b-0 border-border bg-card overflow-hidden shadow-2xs transition-all",
         className
       )}
     >
@@ -165,6 +172,60 @@ export function ProfileHeaderCard({
                 </span>
                 <span>{profile.verificationLabel}</span>
               </span>
+
+              {isOwner && onToggleAvailability ? (
+                <button
+                  type="button"
+                  onClick={onToggleAvailability}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[9px] sm:text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors",
+                    isAvailable
+                      ? "bg-success-bg border-success/25 text-success hover:bg-success/15"
+                      : "bg-secondary border-border text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "size-1.5 rounded-full shrink-0",
+                      isAvailable ? "bg-success" : "bg-muted-foreground"
+                    )}
+                  />
+                  <span>
+                    {isCompanyProfile
+                      ? isAvailable
+                        ? "Open Now"
+                        : "Closed"
+                      : isAvailable
+                        ? "Available for Work"
+                        : "Unavailable"}
+                  </span>
+                </button>
+              ) : (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[9px] sm:text-[10px] font-bold uppercase tracking-wider select-none",
+                    isAvailable
+                      ? "bg-success-bg border-success/25 text-success"
+                      : "bg-secondary border-border text-muted-foreground"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "size-1.5 rounded-full shrink-0",
+                      isAvailable ? "bg-success" : "bg-muted-foreground"
+                    )}
+                  />
+                  <span>
+                    {isCompanyProfile
+                      ? isAvailable
+                        ? "Open Now"
+                        : "Closed"
+                      : isAvailable
+                        ? "Available"
+                        : "Unavailable"}
+                  </span>
+                </span>
+              )}
             </div>
 
             {!isCompanyProfile && (
@@ -285,6 +346,9 @@ export function ProfileHeaderCard({
             recipientName={profile.name}
             messageValue={messageText}
             onMessageChange={onMessageTextChange}
+            attachments={messageAttachments}
+            onAttachFiles={onAttachFiles}
+            onRemoveAttachment={onRemoveAttachment}
             onCancel={onToggleMessaging}
             onSendMessage={onSendMessage}
           />

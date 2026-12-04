@@ -279,6 +279,9 @@ export interface ProShopProfile {
 export interface ProShopServiceFormValues {
   title: string;
   category: string;
+  customCategory?: string;
+  packageLabel?: string;
+  revisionsLabel?: string;
   deliveryValue: string;
   deliveryUnit: "Days" | "Weeks" | "Hours";
   description: string;

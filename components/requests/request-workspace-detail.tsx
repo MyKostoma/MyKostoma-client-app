@@ -1,14 +1,21 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   Clock,
+  Image as ImageIcon,
   MessageSquare,
-  Plus,
   SlidersHorizontal,
   Star,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FallbackImage } from "@/components/ui/fallback-image";
 import { cn } from "@/lib/utils";
 import { RequestStatusBadge } from "./request-status-badge";
 import { QuotesEmptyStateCard } from "./requests-state-cards";
@@ -34,7 +41,39 @@ export function RequestWorkspaceDetail({
   className,
 }: RequestWorkspaceDetailProps) {
   const effectiveQuotes = forceEmptyQuotes ? [] : request.quotes;
-  const photosCount = request.photosCount ?? 2;
+  const [showAllQuotes, setShowAllQuotes] = useState(false);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+
+  const photos = request.photos ?? [];
+  const hasMoreThanTwoQuotes = effectiveQuotes.length > 2;
+  const visibleQuotes = showAllQuotes
+    ? effectiveQuotes
+    : effectiveQuotes.slice(0, 2);
+
+  useEffect(() => {
+    if (previewIndex === null) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPreviewIndex(null);
+      if (e.key === "ArrowRight" && photos.length > 1) {
+        setPreviewIndex((prev) =>
+          prev === null ? null : (prev + 1) % photos.length
+        );
+      }
+      if (e.key === "ArrowLeft" && photos.length > 1) {
+        setPreviewIndex((prev) =>
+          prev === null ? null : (prev - 1 + photos.length) % photos.length
+        );
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [previewIndex, photos.length]);
+
+  const handleToggleAllQuotes = () => {
+    setShowAllQuotes((prev) => !prev);
+    onViewAllQuotes?.();
+  };
 
   return (
     <div className={cn("w-full max-w-4xl mx-auto space-y-5", className)}>
@@ -105,27 +144,39 @@ export function RequestWorkspaceDetail({
         </div>
 
         {/* Attached Photos */}
-        {photosCount > 0 && (
-          <div className="space-y-2.5">
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between">
             <h2 className="text-xs font-bold text-foreground">
-              Attached Photos
+              Attached Photos ({photos.length})
             </h2>
+          </div>
 
+          {photos.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border bg-secondary/25 px-4 py-5 flex items-center gap-2.5 text-xs text-muted-foreground">
+              <ImageIcon className="size-4 shrink-0" />
+              <span>No photos attached to this request.</span>
+            </div>
+          ) : (
             <div className="flex flex-wrap items-center gap-3.5">
-              {Array.from({ length: photosCount }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="size-22 sm:size-24 rounded-xl bg-secondary/70 border border-border/70 flex flex-col items-center justify-center gap-1.5 text-muted-foreground select-none"
+              {photos.map((photoSrc, idx) => (
+                <button
+                  key={`${photoSrc.slice(0, 32)}-${idx}`}
+                  type="button"
+                  onClick={() => setPreviewIndex(idx)}
+                  aria-label={`View attached photo ${idx + 1}`}
+                  className="group relative size-22 sm:size-26 rounded-xl overflow-hidden bg-secondary/70 border border-border hover:border-primary/60 transition-all shadow-2xs cursor-pointer"
                 >
-                  <Plus className="size-4.5" />
-                  <span className="text-[10px] font-medium">
-                    Image {idx + 1}
-                  </span>
-                </div>
+                  <FallbackImage
+                    src={photoSrc}
+                    alt={`${request.title} attachment ${idx + 1}`}
+                    fallbackType="general"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                  />
+                </button>
               ))}
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </section>
 
       {/* 2. Quotes Received Section */}
@@ -142,32 +193,44 @@ export function RequestWorkspaceDetail({
                 Quotes Received
               </h2>
               <span className="px-2.5 py-0.5 rounded-full border border-border text-[10px] font-semibold text-muted-foreground">
-                {request.quotesCount} Total
+                {effectiveQuotes.length} Total
               </span>
             </div>
 
-            <Button
-              type="button"
-              variant="default"
-              size="sm"
-              onClick={onViewAllQuotes}
-              trailingIcon={<Star className="size-3 fill-current" />}
-              className="h-8 px-3.5 rounded-lg text-[11px] font-semibold shadow-2xs"
-            >
-              View All Quotes
-            </Button>
+            {hasMoreThanTwoQuotes && (
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                onClick={handleToggleAllQuotes}
+                trailingIcon={
+                  showAllQuotes ? (
+                    <ChevronUp className="size-3.5" />
+                  ) : (
+                    <ChevronDown className="size-3.5" />
+                  )
+                }
+                className="h-8 px-3.5 rounded-lg text-[11px] font-semibold shadow-2xs"
+              >
+                {showAllQuotes
+                  ? "Show Fewer Quotes"
+                  : `View All Quotes (${effectiveQuotes.length})`}
+              </Button>
+            )}
           </div>
 
           <div className="space-y-3">
-            {effectiveQuotes.map((quote) => (
+            {visibleQuotes.map((quote) => (
               <article
                 key={quote.id}
                 className="rounded-xl border border-border bg-card p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-border/90 transition-colors"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <img
+                  <FallbackImage
                     src={quote.avatarUrl}
                     alt={quote.providerName}
+                    fallbackType="user"
+                    variant="avatar"
                     className="size-10 rounded-full object-cover bg-secondary shrink-0 select-none"
                   />
 
@@ -229,6 +292,74 @@ export function RequestWorkspaceDetail({
           </p>
         </div>
       </div>
+
+      {/* Photo Lightbox Preview Modal */}
+      {previewIndex !== null && photos[previewIndex] && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Attached photo preview"
+        >
+          <div
+            className="fixed inset-0 bg-black/80 backdrop-blur-xs"
+            onClick={() => setPreviewIndex(null)}
+            aria-hidden="true"
+          />
+
+          <div className="relative z-10 max-w-3xl w-full flex flex-col items-center gap-3">
+            <div className="w-full flex items-center justify-between text-white px-1">
+              <span className="text-xs font-semibold">
+                Photo {previewIndex + 1} of {photos.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPreviewIndex(null)}
+                aria-label="Close photo preview"
+                className="size-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="relative w-full max-h-[75vh] flex items-center justify-center rounded-2xl overflow-hidden bg-black/60 border border-white/15">
+              <FallbackImage
+                src={photos[previewIndex]}
+                alt={`${request.title} preview ${previewIndex + 1}`}
+                fallbackType="general"
+                className="max-h-[75vh] w-auto object-contain"
+              />
+
+              {photos.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreviewIndex(
+                        (previewIndex - 1 + photos.length) % photos.length
+                      )
+                    }
+                    aria-label="Previous photo"
+                    className="absolute left-3 size-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronLeft className="size-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreviewIndex((previewIndex + 1) % photos.length)
+                    }
+                    aria-label="Next photo"
+                    className="absolute right-3 size-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronRight className="size-5" />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

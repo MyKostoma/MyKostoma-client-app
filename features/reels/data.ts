@@ -30,7 +30,7 @@ export const DEFAULT_REEL_CREATORS: ReelCreatorProfile[] = [
     location: "Lekki Phase 1, Lagos",
     websiteLabel: "bento.me/alexrivera",
     websiteUrl: "https://bento.me/alexrivera",
-    reelsCount: 128,
+    reelsCount: 3,
     followersCount: 42500,
     followingCount: 892,
     services: [
@@ -336,7 +336,7 @@ export const DEFAULT_FEED_REELS: ReelItem[] = [
     createdAtISO: "2026-10-12",
   },
   {
-    id: "reel-107",
+    id: "my-reel-1",
     creatorId: "alex-rivera",
     creatorName: "Alex Rivera",
     creatorRole: "UI/UX DESIGNER",

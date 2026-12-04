@@ -3,18 +3,25 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import {
-  CheckCircle2,
-  AlertTriangle,
-  Info,
-  Bell,
-  CheckCheck,
-  X,
-  BellOff,
+  AlertCircle,
   ArrowRight,
+  BadgeCheck,
+  Bell,
+  BellOff,
+  CheckCheck,
+  CheckCircle2,
+  FileText,
+  Package,
+  Star,
+  Wallet,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { Notification } from "@/store/slices/uiSlice";
+import type {
+  NotificationCategory,
+  NotificationItem,
+} from "@/features/notifications/types";
 import type { NotificationModalProps } from "./types";
 
 export type { NotificationModalProps } from "./types";
@@ -61,18 +68,60 @@ export function NotificationModal({
 
   if (!isOpen) return null;
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const unreadCount = notifications.filter((n) => !n.read && !n.archived).length;
 
-  const getTypeIcon = (type: Notification["type"]) => {
-    switch (type) {
-      case "success":
-        return <CheckCircle2 className="size-4 text-success shrink-0" />;
-      case "warning":
-        return <AlertTriangle className="size-4 text-warning shrink-0" />;
-      case "error":
-        return <AlertTriangle className="size-4 text-error shrink-0" />;
+  const getCategoryIcon = (category: NotificationCategory) => {
+    switch (category) {
+      case "quote_received":
+        return (
+          <div className="size-8 rounded-full bg-info-bg text-info flex items-center justify-center shrink-0">
+            <FileText className="size-4" />
+          </div>
+        );
+      case "quote_accepted":
+        return (
+          <div className="size-8 rounded-full bg-success-bg text-success flex items-center justify-center shrink-0">
+            <CheckCircle2 className="size-4" />
+          </div>
+        );
+      case "order_status":
+        return (
+          <div className="size-8 rounded-full bg-warning-bg text-warning flex items-center justify-center shrink-0">
+            <Package className="size-4" />
+          </div>
+        );
+      case "payment":
+        return (
+          <div className="size-8 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <Wallet className="size-4" />
+          </div>
+        );
+      case "review":
+        return (
+          <div className="size-8 rounded-full bg-warning-bg text-warning flex items-center justify-center shrink-0">
+            <Star className="size-4 fill-warning" />
+          </div>
+        );
+      case "verification":
+        return (
+          <div className="size-8 rounded-full bg-success-bg text-success flex items-center justify-center shrink-0">
+            <BadgeCheck className="size-4" />
+          </div>
+        );
+      case "dispute":
+        return (
+          <div className="size-8 rounded-full bg-error-bg text-error flex items-center justify-center shrink-0">
+            <AlertCircle className="size-4" />
+          </div>
+        );
+      case "message":
+      case "general":
       default:
-        return <Info className="size-4 text-info shrink-0" />;
+        return (
+          <div className="size-8 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <Bell className="size-4" />
+          </div>
+        );
     }
   };
 
@@ -80,7 +129,7 @@ export function NotificationModal({
     <>
       {/* Backdrop overlay for closing on outside click (mobile dimming + safety net) */}
       <div
-        className="fixed inset-0 z-40 bg-black/15 md:hidden"
+        className="fixed inset-0 z-90 bg-black/15 md:hidden"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -91,7 +140,7 @@ export function NotificationModal({
         className={cn(
           "fixed top-18 right-3 left-3 sm:left-auto sm:right-4 sm:w-[380px]",
           "md:absolute md:top-full md:right-0 md:left-auto md:mt-2.5 md:w-[400px]",
-          "z-50 rounded-2xl border border-border bg-card text-foreground shadow-xl overflow-hidden flex flex-col max-h-[50vh] pb-2",
+          "z-99 rounded-2xl border border-border bg-card text-foreground shadow-xl overflow-hidden flex flex-col max-h-[50vh] pb-2",
           "animate-in fade-in zoom-in-95 duration-150",
           className
         )}
@@ -114,7 +163,7 @@ export function NotificationModal({
                 Notifications
               </h2>
               {unreadCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-error text-white text-[10px] font-bold">
+                <span className="px-1.5 py-0.5 rounded-full bg-error text-primary-foreground text-[10px] font-bold">
                   {unreadCount} new
                 </span>
               )}
@@ -171,17 +220,19 @@ export function NotificationModal({
               <p className="text-xs text-muted-foreground max-w-xs mt-1 leading-relaxed">
                 You&apos;re all caught up! New notifications and updates will appear here.
               </p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onRestoreMock}
-                className="mt-4 h-8 px-3 text-xs font-semibold rounded-lg"
-              >
-                Load sample notifications
-              </Button>
+              {onRestoreMock && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={onRestoreMock}
+                  className="mt-4 h-8 px-3 text-xs font-semibold rounded-lg"
+                >
+                  Load sample notifications
+                </Button>
+              )}
             </div>
           ) : (
-            notifications.map((notif) => {
+            notifications.map((notif: NotificationItem) => {
               const isUnread = !notif.read;
 
               return (
@@ -194,6 +245,19 @@ export function NotificationModal({
                       : "bg-card hover:bg-secondary/40"
                   )}
                 >
+                  <div className="shrink-0 mt-0.5">
+                    {notif.senderAvatar ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={notif.senderAvatar}
+                        alt={notif.senderName || "Sender"}
+                        className="size-8 rounded-full object-cover border border-border"
+                      />
+                    ) : (
+                      getCategoryIcon(notif.category)
+                    )}
+                  </div>
+
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-2">
                       <p
@@ -204,7 +268,7 @@ export function NotificationModal({
                             : "font-medium text-foreground/85"
                         )}
                       >
-                        {notif.title ?? "Notification"}
+                        {notif.title}
                       </p>
 
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -215,16 +279,28 @@ export function NotificationModal({
                           />
                         )}
                         <span className="text-[10px] text-muted-foreground whitespace-nowrap">
-                          {notif.timeLabel ?? "Just now"}
+                          {notif.timeAgo}
                         </span>
                       </div>
                     </div>
 
                     <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                      {notif.message}
+                      {notif.description}
                     </p>
 
-                    <div className="flex items-center gap-3 mt-2">
+                    <div className="flex items-center gap-3 mt-2 flex-wrap">
+                      {notif.action?.href && (
+                        <Link
+                          href={notif.action.href}
+                          onClick={() => {
+                            if (isUnread) onMarkAsRead(notif.id);
+                            onClose();
+                          }}
+                          className="text-[11px] font-semibold text-primary hover:underline"
+                        >
+                          {notif.action.label}
+                        </Link>
+                      )}
                       {isUnread && (
                         <button
                           type="button"
@@ -239,7 +315,7 @@ export function NotificationModal({
                         onClick={() => onRemoveNotification(notif.id)}
                         className="text-[11px] text-muted-foreground hover:text-error transition-colors cursor-pointer"
                       >
-                        Dismiss
+                        Archive
                       </button>
                     </div>
                   </div>

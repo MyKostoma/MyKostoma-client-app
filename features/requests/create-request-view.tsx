@@ -17,6 +17,7 @@ export function CreateRequestView({
     isSubmitted,
     formValues,
     setFormValues,
+    reorderBannerText,
     handleSaveDraft,
     handleSubmit,
     handleBackToRequests,
@@ -76,6 +77,7 @@ export function CreateRequestView({
         <RequestForm
           mode="create"
           values={formValues}
+          reorderBannerText={reorderBannerText}
           onChange={setFormValues}
           onCancel={handleBackToRequests}
           onSubmit={handleSubmit}

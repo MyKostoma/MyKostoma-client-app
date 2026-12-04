@@ -21,7 +21,7 @@ import { useHeaders } from "@/components/layouts/headers/useHeaders";
 import type { AppHeaderProps } from "./types";
 
 export function AppHeader({
-  logoHref = "/home",
+  logoHref = "/",
   userName,
   userRole,
   avatarUrl,

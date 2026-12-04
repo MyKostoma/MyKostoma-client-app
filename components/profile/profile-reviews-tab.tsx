@@ -88,7 +88,7 @@ function ReviewDetailCard({
               className={cn(
                 "size-3.5 shrink-0",
                 idx < review.rating
-                  ? "text-foreground fill-foreground"
+                  ? "text-warning fill-warning"
                   : "text-border fill-border"
               )}
             />
@@ -249,7 +249,6 @@ export function ProfileReviewsTab({
   reviewCount,
   breakdown,
   reviews,
-  totalFilteredCount,
   repliedCount,
   sortBy,
   filterBy,
@@ -272,7 +271,7 @@ export function ProfileReviewsTab({
   ];
 
   const ratingFilterOptions = [
-    { value: "all", label: `All Ratings (${totalFilteredCount})` },
+    { value: "all", label: `All Ratings (${reviewCount})` },
     { value: "5", label: "5 Stars" },
     { value: "4", label: "4 Stars" },
     { value: "3", label: "3 Stars & Below" },

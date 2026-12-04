@@ -236,14 +236,9 @@ export function CompanyIdentitySection({
                     key={item.id}
                     href={item.url}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     aria-label={`${profile.name} on ${item.id}`}
-                    onClick={(e) => {
-                      if (onSocialClick) {
-                        e.preventDefault();
-                        onSocialClick(item.id);
-                      }
-                    }}
+                    onClick={() => onSocialClick?.(item.id)}
                     className="size-8 rounded-lg border border-border bg-card hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors"
                   >
                     <Icon className="size-4" />

@@ -20,9 +20,16 @@ import {
 } from "@/store/slices/profileSlice";
 import { selectActivePerspective } from "@/store/slices/uiSlice";
 import {
+  selectCompanyVerificationRecord,
   selectIsCompanyVerified,
   selectIsProfessionalVerified,
+  selectVerificationRecord,
 } from "@/store/slices/verificationSlice";
+import { openOrCreateConversationLocal } from "@/store/slices/messagesSlice";
+import {
+  createDisputeCaseLocal,
+  selectAllDisputes,
+} from "@/store/slices/disputesSlice";
 import {
   deleteProBankAccountLocal,
   selectProBankAccounts,
@@ -42,7 +49,9 @@ import {
   selectSettingsBusinessInfo,
   selectSettingsCredentialsInfo,
   selectSettingsDisputes,
+  selectTwoFactorEnabled,
   submitCredentialsLocal,
+  toggleTwoFactorLocal,
   updateBusinessInfoLocal,
   useDeleteUserAccountMutation,
   useSaveNotificationPreferencesMutation,
@@ -384,7 +393,9 @@ export function useProfileSettingsService() {
 
 export function usePasswordSettingsService() {
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const { isProfessional } = useSettingsRoleContext();
+  const twoFactorEnabled = useAppSelector(selectTwoFactorEnabled);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -462,8 +473,22 @@ export function usePasswordSettingsService() {
     updatePasswordMutation,
   ]);
 
+  const handleToggleTwoFactor = useCallback(
+    (enabled: boolean) => {
+      dispatch(toggleTwoFactorLocal(enabled));
+      toast.success(
+        enabled
+          ? "Two-factor authentication enabled for your account."
+          : "Two-factor authentication disabled."
+      );
+    },
+    [dispatch]
+  );
+
   return {
     isProfessional,
+    twoFactorEnabled,
+    handleToggleTwoFactor,
     currentPassword,
     setCurrentPassword: (v: string) => {
       setCurrentPassword(v);
@@ -502,7 +527,9 @@ export function useVerificationSettingsService() {
   const { isProfessional } = useSettingsRoleContext();
 
   const identityVerified = useAppSelector(selectIsProfessionalVerified);
+  const verificationRecord = useAppSelector(selectVerificationRecord);
   const companyVerified = useAppSelector(selectIsCompanyVerified);
+  const companyRecord = useAppSelector(selectCompanyVerificationRecord);
   const rawBusinessInfo = useAppSelector(selectSettingsBusinessInfo);
   const credentialsInfo = useAppSelector(selectSettingsCredentialsInfo);
 
@@ -512,12 +539,25 @@ export function useVerificationSettingsService() {
   const [submitBusinessMutation] = useSubmitBusinessInfoMutation();
   const [uploadCredentialsMutation] = useUploadCredentialsMutation();
 
+  const identityStatus =
+    verificationRecord.status === "verified"
+      ? ("verified" as const)
+      : verificationRecord.status === "pending"
+        ? ("pending" as const)
+        : ("action-required" as const);
+
   const businessInfo = useMemo(
     () =>
       companyVerified
         ? { ...rawBusinessInfo, status: "verified" as const }
-        : rawBusinessInfo,
-    [companyVerified, rawBusinessInfo]
+        : companyRecord.status === "pending"
+          ? {
+              ...rawBusinessInfo,
+              legalName: companyRecord.companyName || rawBusinessInfo.legalName,
+              status: "pending" as const,
+            }
+          : rawBusinessInfo,
+    [companyRecord.companyName, companyRecord.status, companyVerified, rawBusinessInfo]
   );
 
   const stats = useMemo(
@@ -536,12 +576,12 @@ export function useVerificationSettingsService() {
       taxId: string;
       registeredAddress: string;
     }) => {
+      dispatch(updateBusinessInfoLocal(payload));
       try {
         await submitBusinessMutation(payload).unwrap();
       } catch {
-        // Fallback persists in Redux
+        // Optimistic local state already updated
       }
-      dispatch(updateBusinessInfoLocal(payload));
       toast.success("Business information submitted for compliance review.");
     },
     [dispatch, submitBusinessMutation]
@@ -554,12 +594,12 @@ export function useVerificationSettingsService() {
       licenseNumber: string;
       fileName: string;
     }) => {
+      dispatch(submitCredentialsLocal(payload));
       try {
         await uploadCredentialsMutation(payload).unwrap();
       } catch {
-        // Fallback persists in Redux
+        // Optimistic local state already updated
       }
-      dispatch(submitCredentialsLocal(payload));
       toast.success("Professional credentials uploaded for verification.");
     },
     [dispatch, uploadCredentialsMutation]
@@ -568,6 +608,7 @@ export function useVerificationSettingsService() {
   return {
     isProfessional,
     identityVerified,
+    identityStatus,
     businessInfo,
     credentialsInfo,
     completedSteps: stats.completedCount,
@@ -581,7 +622,19 @@ export function useVerificationSettingsService() {
     handleOpenIdentityFlow: () => router.push("/verification"),
     handleSaveBusinessInfo,
     handleSubmitCredentials,
-    handleContactSupport: () => router.push("/messages"),
+    handleContactSupport: () => {
+      dispatch(
+        openOrCreateConversationLocal({
+          participantId: "SUPPORT-MYKOSTOMA",
+          participantHandle: "@mykostoma_support",
+          participantName: "MyKostoma Support",
+          participantRole: "Support",
+          participantVerified: true,
+          contextTag: "Account Verification Help",
+        })
+      );
+      router.push("/messages");
+    },
   };
 }
 
@@ -596,6 +649,14 @@ export function useWalletSettingsService() {
   const transactions = useAppSelector(selectProWalletTransactions);
 
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
+  const [pendingDeleteAccountId, setPendingDeleteAccountId] = useState<
+    string | null
+  >(null);
+  const [infoModal, setInfoModal] = useState<{
+    title: string;
+    subtitle?: string;
+    points: string[];
+  } | null>(null);
 
   const handleWithdrawFunds = useCallback(() => {
     router.push("/wallet/withdraw");
@@ -613,17 +674,28 @@ export function useWalletSettingsService() {
     [dispatch]
   );
 
-  const handleDeleteMethod = useCallback(
+  const handleRequestDeleteMethod = useCallback(
     (accountId: string) => {
       if (bankAccounts.length <= 1) {
         toast.error("You must keep at least one active payout account.");
         return;
       }
-      dispatch(deleteProBankAccountLocal(accountId));
-      toast.success("Payout method removed.");
+      setPendingDeleteAccountId(accountId);
     },
-    [bankAccounts.length, dispatch]
+    [bankAccounts.length]
   );
+
+  const handleConfirmDeleteMethod = useCallback(() => {
+    if (!pendingDeleteAccountId) return;
+    if (bankAccounts.length <= 1) {
+      toast.error("You must keep at least one active payout account.");
+      setPendingDeleteAccountId(null);
+      return;
+    }
+    dispatch(deleteProBankAccountLocal(pendingDeleteAccountId));
+    setPendingDeleteAccountId(null);
+    toast.success("Payout method removed.");
+  }, [bankAccounts.length, dispatch, pendingDeleteAccountId]);
 
   const handleSaveSchedule = useCallback(
     (schedule: ProPayoutSchedule) => {
@@ -658,12 +730,65 @@ export function useWalletSettingsService() {
     toast.success("Statement exported as CSV!");
   }, [transactions]);
 
+  const handleLearnSecurity = useCallback(() => {
+    setInfoModal({
+      title: "Payout & Wallet Security",
+      subtitle: "How MyKostoma protects your funds and bank details",
+      points: [
+        "Bank account credentials are encrypted at rest and verified via micro-match.",
+        "Every withdrawal requires your configured 6-digit Two-Factor OTP challenge.",
+        "Automatic payouts settle strictly to your verified Primary bank account.",
+      ],
+    });
+  }, []);
+
+  const handleOpenSupportResource = useCallback((topic: string) => {
+    const topicPoints: Record<string, string[]> = {
+      "Tax Documents (WHT / TIN)": [
+        "Download monthly CSV statements anytime from Wallet & Payouts for tax filing.",
+        "Ensure your business TIN and legal name are up to date in Verification Settings.",
+      ],
+      "Fee Structure": [
+        "MyKostoma charges a flat 10% platform service fee on completed escrow orders.",
+        "Bank withdrawal processing to Nigerian commercial banks carries ₦0.00 fee on weekly/monthly scheduled payouts.",
+      ],
+      "Withdrawal Problems": [
+        "Payouts settle within 1–3 business days depending on recipient bank clearing windows.",
+        "If a payout fails or stalls past 3 business days, open a message with MyKostoma Support with the transaction reference.",
+      ],
+    };
+    setInfoModal({
+      title: topic,
+      subtitle: "MyKostoma Payout Policy & Help Guide",
+      points: topicPoints[topic] ?? [
+        "Contact MyKostoma Support anytime for tailored assistance.",
+      ],
+    });
+  }, []);
+
+  const handleContactSupport = useCallback(() => {
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: "SUPPORT-MYKOSTOMA",
+        participantHandle: "@mykostoma_support",
+        participantName: "MyKostoma Support",
+        participantRole: "Support",
+        participantVerified: true,
+        contextTag: "Wallet & Payout Settings",
+      })
+    );
+    router.push("/messages");
+  }, [dispatch, router]);
+
   const nextPayoutDateLabel =
     payoutSettings.schedule === "daily"
-      ? "Tomorrow, 09:00 AM"
+      ? "Daily (Next Business Day, 09:00 AM)"
       : payoutSettings.schedule === "monthly"
-        ? "Nov 1st, 2026"
-        : "Monday, Nov 2nd";
+        ? "Last Business Day of Month"
+        : "Every Friday, 09:00 AM";
+
+  const pendingDeleteAccount =
+    bankAccounts.find((a) => a.id === pendingDeleteAccountId) ?? null;
 
   return {
     isProfessional,
@@ -677,20 +802,22 @@ export function useWalletSettingsService() {
     recentTransactions: transactions.slice(0, 4),
     scheduleModalOpen,
     setScheduleModalOpen,
+    pendingDeleteAccount,
+    setPendingDeleteAccountId,
+    infoModal,
+    setInfoModal,
     handleBackToSettings: () => router.push("/settings"),
     handleOpenConsumerWallet: () => router.push("/wallet"),
     handleWithdrawFunds,
     handleAddMethod,
     handleSetPrimaryMethod,
-    handleDeleteMethod,
+    handleDeleteMethod: handleRequestDeleteMethod,
+    handleConfirmDeleteMethod,
     handleSaveSchedule,
     handleViewAllTransactions: () => router.push("/wallet/transactions"),
-    handleLearnSecurity: () =>
-      toast.info(
-        "Bank details are encrypted using AES-256 and protected by mandatory 2FA withdrawal verification."
-      ),
-    handleOpenSupportResource: (topic: string) =>
-      toast.info(`Opening ${topic} documentation...`),
+    handleLearnSecurity,
+    handleOpenSupportResource,
+    handleContactSupport,
     handleExportCsv,
   };
 }
@@ -791,8 +918,33 @@ export function useDisputesSettingsService() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const { isProfessional } = useSettingsRoleContext();
+  const currentUser = useAppSelector(selectCurrentUser);
 
-  const disputes = useAppSelector(selectSettingsDisputes);
+  const settingsDisputes = useAppSelector(selectSettingsDisputes);
+  const centralDisputes = useAppSelector(selectAllDisputes);
+
+  const disputes = useMemo<DisputeRecord[]>(() => {
+    const centralMapped: DisputeRecord[] = centralDisputes
+      .filter((c) => c.status !== "archived")
+      .map((c) => ({
+        id: c.id,
+        code: c.code,
+        transactionTitle: c.serviceTitle,
+        transactionRef: `Order: ${c.orderCode}`,
+        dateInitiatedLabel: c.dateRaisedLabel,
+        createdAtISO: c.createdAtISO,
+        status: c.status === "archived" ? "resolved" : c.status,
+        reason: c.reason,
+        description: c.description,
+        amountFormatted: formatNairaCurrency(c.totalAmount),
+        resolutionNotes: c.resolutionProposal?.note,
+      }));
+    const seen = new Set(centralMapped.map((d) => d.code.toLowerCase()));
+    const extraSettings = settingsDisputes.filter(
+      (d) => !seen.has(d.code.toLowerCase())
+    );
+    return [...centralMapped, ...extraSettings];
+  }, [centralDisputes, settingsDisputes]);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | DisputeStatus>("all");
@@ -801,6 +953,7 @@ export function useDisputesSettingsService() {
   );
   const [currentPage, setCurrentPage] = useState(1);
   const [startModalOpen, setStartModalOpen] = useState(false);
+  const [policyModalOpen, setPolicyModalOpen] = useState(false);
   const [selectedDispute, setSelectedDispute] = useState<DisputeRecord | null>(
     null
   );
@@ -836,17 +989,56 @@ export function useDisputesSettingsService() {
       reason: string;
       description: string;
     }) => {
+      const newCode = `#DS-${Math.floor(1030 + Math.random() * 8900)}`;
+      const creatorName = currentUser?.fullName || "Alex Rivera";
+      dispatch(createDisputeLocal(payload));
+      dispatch(
+        createDisputeCaseLocal({
+          id: `ds-${Date.now()}`,
+          code: newCode,
+          orderId: payload.transactionRef,
+          orderCode: payload.transactionRef.replace(/^Order:\s*#?/i, ""),
+          serviceTitle: payload.transactionTitle,
+          totalAmount: 125000,
+          consumerName: isProfessional ? "Client" : creatorName,
+          professionalName: isProfessional ? creatorName : "Provider",
+          creatorRole: isProfessional ? "professional" : "consumer",
+          creatorName,
+          creatorAvatarUrl: currentUser?.avatarUrl,
+          reason: payload.reason,
+          description: payload.description,
+        })
+      );
       try {
         await submitDisputeMutation(payload).unwrap();
       } catch {
-        // Fallback persists locally
+        // Optimistic local state already updated
       }
-      dispatch(createDisputeLocal(payload));
       setCurrentPage(1);
       toast.success("Dispute submitted! Our resolution team will review shortly.");
     },
-    [dispatch, submitDisputeMutation]
+    [
+      currentUser?.avatarUrl,
+      currentUser?.fullName,
+      dispatch,
+      isProfessional,
+      submitDisputeMutation,
+    ]
   );
+
+  const handleOpenHelpCenter = useCallback(() => {
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: "SUPPORT-MYKOSTOMA",
+        participantHandle: "@mykostoma_support",
+        participantName: "MyKostoma Support",
+        participantRole: "Support",
+        participantVerified: true,
+        contextTag: "Settings Disputes Help",
+      })
+    );
+    router.push("/messages");
+  }, [dispatch, router]);
 
   return {
     isProfessional,
@@ -872,14 +1064,13 @@ export function useDisputesSettingsService() {
     setCurrentPage,
     startModalOpen,
     setStartModalOpen,
+    policyModalOpen,
+    setPolicyModalOpen,
     selectedDispute,
     setSelectedDispute,
     handleCreateDispute,
-    handleOpenHelpCenter: () => router.push("/messages"),
-    handleReadDisputePolicies: () =>
-      toast.info(
-        "Disputes are mediated within 5–10 business days under MyKostoma Escrow Protection."
-      ),
+    handleOpenHelpCenter,
+    handleReadDisputePolicies: () => setPolicyModalOpen(true),
   };
 }
 
@@ -942,7 +1133,19 @@ export function useDeleteAccountService() {
     setConfirmModalOpen,
     isDeleting,
     handleKeepAccount: () => router.push("/settings"),
-    handleContactSupport: () => router.push("/messages"),
+    handleContactSupport: () => {
+      dispatch(
+        openOrCreateConversationLocal({
+          participantId: "SUPPORT-MYKOSTOMA",
+          participantHandle: "@mykostoma_support",
+          participantName: "MyKostoma Support",
+          participantRole: "Support",
+          participantVerified: true,
+          contextTag: "Account Deletion Assistance",
+        })
+      );
+      router.push("/messages");
+    },
     handleConfirmDeleteAccount,
   };
 }

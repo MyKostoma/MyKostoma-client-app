@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   Check,
+  Download,
   FileText,
   Image as ImageIcon,
   Info,
@@ -15,6 +16,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/form-fields";
 import { FallbackImage } from "@/components/ui/fallback-image";
@@ -29,6 +31,28 @@ import type {
 } from "./types";
 
 const MAX_DESCRIPTION_CHARS = 2000;
+const MAX_EVIDENCE_BYTES = 10 * 1024 * 1024;
+const ALLOWED_EVIDENCE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+  "text/plain",
+];
+
+function isValidEvidenceFile(file: File): boolean {
+  if (file.size > MAX_EVIDENCE_BYTES) {
+    toast.error(`"${file.name}" exceeds the 10MB file size limit.`);
+    return false;
+  }
+  if (file.type && !ALLOWED_EVIDENCE_TYPES.includes(file.type)) {
+    toast.error(
+      `"${file.name}" format is not supported. Upload JPG, PNG, WebP, or PDF.`
+    );
+    return false;
+  }
+  return true;
+}
 
 function fileSizeLabel(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -95,25 +119,32 @@ export function RaiseDisputeWizardModal({
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-    const next: DisputeEvidenceAttachment[] = Array.from(files).map(
-      (file, idx) => {
+    const next: DisputeEvidenceAttachment[] = Array.from(files)
+      .filter(isValidEvidenceFile)
+      .map((file, idx) => {
         const isImg = file.type.startsWith("image/");
+        const isPdf = file.type === "application/pdf";
         return {
           id: `draft-att-${Date.now()}-${idx}`,
           label: file.name.replace(/\.[^/.]+$/, ""),
           fileName: file.name,
           fileType: isImg ? "image" : "document",
-          previewUrl: isImg ? URL.createObjectURL(file) : undefined,
+          previewUrl: isImg || isPdf ? URL.createObjectURL(file) : undefined,
           sizeLabel: fileSizeLabel(file.size),
         };
-      }
-    );
+      });
     setAttachments((prev) => [...prev, ...next].slice(0, 5));
     e.target.value = "";
   };
 
   const handleRemoveAttachment = (id: string) => {
-    setAttachments((prev) => prev.filter((item) => item.id !== id));
+    setAttachments((prev) => {
+      const target = prev.find((item) => item.id === id);
+      if (target?.previewUrl?.startsWith("blob:")) {
+        URL.revokeObjectURL(target.previewUrl);
+      }
+      return prev.filter((item) => item.id !== id);
+    });
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -195,7 +226,7 @@ export function RaiseDisputeWizardModal({
         </div>
 
         {/* 3-Step Indicator */}
-        <div className="px-6 pt-5 pb-3 flex items-center justify-center gap-2 sm:gap-4 shrink-0">
+        <div className="px-4 sm:px-6 pt-4 pb-3 flex items-center justify-center gap-2 sm:gap-4 shrink-0 overflow-x-auto no-scrollbar">
           {[
             { num: 1 as const, label: "SELECT REASON" },
             { num: 2 as const, label: "DESCRIPTION" },
@@ -204,21 +235,21 @@ export function RaiseDisputeWizardModal({
             const isCompleted = step > item.num;
             const isActive = step === item.num;
             return (
-              <div key={item.num} className="flex items-center gap-2 sm:gap-3">
-                <div className="flex items-center gap-2">
+              <div key={item.num} className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+                <div className="flex items-center gap-1.5 sm:gap-2">
                   <span
                     className={cn(
-                      "size-6 rounded-full flex items-center justify-center text-xs font-bold transition-colors shrink-0",
+                      "size-5 sm:size-6 rounded-full flex items-center justify-center text-[10px] sm:text-xs font-bold transition-colors shrink-0",
                       isCompleted || isActive
                         ? "bg-primary text-primary-foreground"
                         : "border border-border bg-background text-muted-foreground"
                     )}
                   >
-                    {isCompleted ? <Check className="size-3.5" /> : item.num}
+                    {isCompleted ? <Check className="size-3 sm:size-3.5" /> : item.num}
                   </span>
                   <span
                     className={cn(
-                      "text-[11px] font-bold tracking-wider whitespace-nowrap",
+                      "text-[10px] sm:text-[11px] font-bold tracking-wider whitespace-nowrap",
                       isActive || isCompleted
                         ? "text-foreground"
                         : "text-muted-foreground"
@@ -228,7 +259,7 @@ export function RaiseDisputeWizardModal({
                   </span>
                 </div>
                 {idx < 2 && (
-                  <div className="hidden sm:block w-8 h-px bg-border" />
+                  <div className="w-4 sm:w-8 h-px bg-border shrink-0" />
                 )}
               </div>
             );
@@ -547,19 +578,21 @@ export function AddDisputeEvidenceModal({
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-    const mapped: DisputeEvidenceAttachment[] = Array.from(files).map(
-      (file, idx) => {
+    const mapped: DisputeEvidenceAttachment[] = Array.from(files)
+      .filter(isValidEvidenceFile)
+      .map((file, idx) => {
         const isImage = file.type.startsWith("image/");
+        const isPdf = file.type === "application/pdf";
         return {
           id: `ev-${Date.now()}-${idx}`,
           label: file.name.replace(/\.[^/.]+$/, ""),
           fileName: file.name,
           fileType: isImage ? "image" : "document",
-          previewUrl: isImage ? URL.createObjectURL(file) : undefined,
+          previewUrl:
+            isImage || isPdf ? URL.createObjectURL(file) : undefined,
           sizeLabel: fileSizeLabel(file.size),
         };
-      }
-    );
+      });
     setAttachments((prev) => [...prev, ...mapped].slice(0, 6));
     if (error) setError(undefined);
     e.target.value = "";
@@ -1073,14 +1106,21 @@ export function EvidencePreviewModal({
           </button>
         </div>
 
-        <div className="rounded-xl border border-border bg-secondary/40 min-h-56 flex flex-col items-center justify-center p-6 text-center overflow-hidden">
-          {attachment.previewUrl ? (
+        <div className="rounded-xl border border-border bg-secondary/40 min-h-56 flex flex-col items-center justify-center p-4 sm:p-6 text-center overflow-hidden">
+          {attachment.previewUrl && attachment.fileType === "image" ? (
             <FallbackImage
               src={attachment.previewUrl}
               alt={attachment.label}
               fallbackType="general"
               variant="card"
               className="max-h-72 w-auto rounded-lg object-contain"
+            />
+          ) : attachment.previewUrl &&
+            attachment.fileName.toLowerCase().endsWith(".pdf") ? (
+            <iframe
+              src={attachment.previewUrl}
+              title={attachment.label}
+              className="w-full h-72 rounded-lg border border-border bg-background"
             />
           ) : (
             <div className="space-y-2.5 flex flex-col items-center">
@@ -1102,7 +1142,17 @@ export function EvidencePreviewModal({
           )}
         </div>
 
-        <div className="flex justify-end">
+        <div className="flex items-center justify-end gap-2.5">
+          {attachment.previewUrl && (
+            <a
+              href={attachment.previewUrl}
+              download={attachment.fileName}
+              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl border border-border bg-secondary/60 hover:bg-secondary text-xs font-semibold text-foreground transition-colors"
+            >
+              <Download className="size-3.5" />
+              <span>Download</span>
+            </a>
+          )}
           <Button
             type="button"
             variant="outline"

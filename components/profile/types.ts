@@ -139,6 +139,7 @@ export interface ProfessionalProfileData {
   avatarUrl: string;
   bio: string;
   responseTimeText: string;
+  isAvailableForWork?: boolean;
   category?: string;
   skills?: string[];
   companyDetails?: CompanyProfileDetails;
@@ -181,11 +182,15 @@ export interface ProfileHeaderCardProps {
   onToggleMessaging: () => void;
   messageText: string;
   onMessageTextChange: (text: string) => void;
+  messageAttachments?: { name: string; sizeLabel: string; url: string; mimeType: string }[];
+  onAttachFiles?: (files: FileList) => void;
+  onRemoveAttachment?: (index: number) => void;
   onSendMessage: () => void;
   onEditProfileClick?: () => void;
   onEditPhotoClick?: () => void;
   onShareProfileClick?: () => void;
   onTogglePreviewAsClient?: () => void;
+  onToggleAvailability?: () => void;
   showTabs?: boolean;
   className?: string;
 }
@@ -327,6 +332,12 @@ export interface EditProfileFormProps {
   skills: string[];
   skillInput: string;
   avatarUrl: string;
+  teamStrength?: string;
+  websiteUrl?: string;
+  instagramUrl?: string;
+  linkedinUrl?: string;
+  facebookUrl?: string;
+  pendingContactUpdateSummary?: string;
   isSaving?: boolean;
   onFullNameChange: (value: string) => void;
   onCategoryChange: (value: string) => void;
@@ -334,6 +345,11 @@ export interface EditProfileFormProps {
   onToggleMapPicker: () => void;
   onSelectPresetLocation: (loc: string) => void;
   onBioChange: (value: string) => void;
+  onTeamStrengthChange?: (value: string) => void;
+  onWebsiteUrlChange?: (value: string) => void;
+  onInstagramUrlChange?: (value: string) => void;
+  onLinkedinUrlChange?: (value: string) => void;
+  onFacebookUrlChange?: (value: string) => void;
   onSkillInputChange: (value: string) => void;
   onAddSkill: (skill?: string) => void;
   onRemoveSkill: (skill: string) => void;

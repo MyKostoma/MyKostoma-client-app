@@ -5,6 +5,7 @@ import type {
   ConsumerOrderItem,
   OrderDisputeFormValues,
   OrderReviewFormValues,
+  OrdersFiltersState,
   OrderTabFilter,
   ProfessionalOrderDisputeFormValues,
   ProfessionalOrderItem,
@@ -16,6 +17,27 @@ import {
   DEFAULT_PROFESSIONAL_ORDERS,
 } from "@/features/orders/data";
 
+function formatProOrderTimestamp(date = new Date()): string {
+  const datePart = date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  const timePart = date.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return `${datePart} • ${timePart}`;
+}
+
+function formatProOrderShortDate(date = new Date()): string {
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 export interface OrdersState {
   items: ConsumerOrderItem[];
   activeTab: OrderTabFilter;
@@ -23,6 +45,7 @@ export interface OrdersState {
   proItems: ProfessionalOrderItem[];
   proActiveTab: ProfessionalOrderTabFilter;
   proSearchQuery: string;
+  proFilters: OrdersFiltersState;
   proCurrentPage: number;
 }
 
@@ -33,6 +56,12 @@ const initialState: OrdersState = {
   proItems: DEFAULT_PROFESSIONAL_ORDERS,
   proActiveTab: "all",
   proSearchQuery: "",
+  proFilters: {
+    sortBy: "newest",
+    minAmount: "",
+    maxAmount: "",
+    serviceArea: "all",
+  },
   proCurrentPage: 1,
 };
 
@@ -318,7 +347,33 @@ const ordersSlice = createSlice({
       state.proCurrentPage = 1;
     },
     setProOrdersPage: (state, action: PayloadAction<number>) => {
-      state.proCurrentPage = action.payload;
+      state.proCurrentPage = Math.max(1, action.payload);
+    },
+    setProOrdersFilters: (
+      state,
+      action: PayloadAction<OrdersFiltersState>
+    ) => {
+      state.proFilters = action.payload;
+      state.proCurrentPage = 1;
+    },
+    resetProOrdersFilters: (state) => {
+      state.proFilters = {
+        sortBy: "newest",
+        minAmount: "",
+        maxAmount: "",
+        serviceArea: "all",
+      };
+      state.proCurrentPage = 1;
+    },
+    markProOrderReviewedLocal: (state, action: PayloadAction<string>) => {
+      const order = state.proItems.find(
+        (o) =>
+          o.id.toLowerCase() === action.payload.toLowerCase() ||
+          o.code.toLowerCase() === action.payload.toLowerCase()
+      );
+      if (order) {
+        order.reviewedByPro = true;
+      }
     },
     startProOrderLocal: (state, action: PayloadAction<string>) => {
       const order = state.proItems.find(
@@ -327,18 +382,25 @@ const ordersSlice = createSlice({
           o.code.toLowerCase() === action.payload.toLowerCase()
       );
       if (!order) return;
+      const nowLabel = formatProOrderTimestamp();
+      const shortDate = formatProOrderShortDate();
+      const placedSubtitle =
+        order.orderTimeline.find((step) => step.id.includes("placed"))
+          ?.subtitle || order.placedAtLabel.replace(/^Placed on\s+/i, "");
+
       order.status = "in-progress";
+      order.startedAtLabel = shortDate;
       order.orderTimeline = [
         {
           id: "tl-placed",
           title: "Order Placed",
-          subtitle: "Oct 12, 2026 • 10:45 AM",
+          subtitle: placedSubtitle,
           state: "completed",
         },
         {
           id: "tl-started",
           title: "Order Started",
-          subtitle: "Oct 12, 2026 • 11:30 AM",
+          subtitle: nowLabel,
           state: "completed",
         },
         {
@@ -348,6 +410,18 @@ const ordersSlice = createSlice({
           state: "active",
         },
       ];
+      order.escrowTimeline = order.escrowTimeline.map((step) => {
+        if (step.id.includes("submitted")) {
+          return {
+            ...step,
+            title: "Order Submitted for Review",
+            description: "Work in progress — awaiting final deliverable upload.",
+            timestampLabel: "In progress",
+            state: "current",
+          };
+        }
+        return step;
+      });
     },
     completeProOrderLocal: (
       state,
@@ -355,6 +429,9 @@ const ordersSlice = createSlice({
         id: string;
         completionNote?: string;
         deliverableName?: string;
+        deliverableSize?: string;
+        deliverableType?: "pdf" | "image" | "archive";
+        deliverableDataUrl?: string;
       }>
     ) => {
       const order = state.proItems.find(
@@ -363,10 +440,22 @@ const ordersSlice = createSlice({
           o.code.toLowerCase() === action.payload.id.toLowerCase()
       );
       if (!order) return;
+      const nowLabel = formatProOrderTimestamp();
+      const shortDate = formatProOrderShortDate();
+      const placedSubtitle =
+        order.orderTimeline.find((step) => step.id.includes("placed"))
+          ?.subtitle || order.placedAtLabel.replace(/^Placed on\s+/i, "");
+      const startedSubtitle =
+        order.orderTimeline.find((step) => step.id.includes("started"))
+          ?.subtitle ||
+        order.startedAtLabel ||
+        shortDate;
+
       order.status = "completed";
       order.escrowStatus = "pending-release";
-      order.completedAtLabel = "Completed on Oct 17, 2026 • 02:15 PM";
-      order.submittedDateLabel = "Submitted Oct 17, 2026";
+      order.completedAtLabel = `Completed on ${nowLabel}`;
+      order.completedDateShort = shortDate;
+      order.submittedDateLabel = `Submitted ${shortDate}`;
       if (action.payload.completionNote?.trim()) {
         order.completionNote = action.payload.completionNote.trim();
       }
@@ -374,31 +463,52 @@ const ordersSlice = createSlice({
         order.finalDeliverable = {
           id: `del-${Date.now()}`,
           name: action.payload.deliverableName.trim(),
-          size: "42.5 MB",
-          type: "archive",
+          size: action.payload.deliverableSize || "1.2 MB",
+          type: action.payload.deliverableType || "archive",
           statusLabel: "Ready for download",
+          dataUrl: action.payload.deliverableDataUrl,
         };
       }
       order.orderTimeline = [
         {
           id: "tl-placed",
           title: "Order Placed",
-          subtitle: "Oct 12, 2026 • 10:45 AM",
+          subtitle: placedSubtitle,
           state: "completed",
         },
         {
           id: "tl-started",
           title: "Order Started",
-          subtitle: "Oct 12, 2026 • 11:30 AM",
+          subtitle: startedSubtitle,
           state: "completed",
         },
         {
           id: "tl-completed",
           title: "Marked Completed",
-          subtitle: "Oct 17, 2026 • 02:15 PM",
+          subtitle: nowLabel,
           state: "completed",
         },
       ];
+      order.escrowTimeline = order.escrowTimeline.map((step) => {
+        if (step.id.includes("submitted")) {
+          return {
+            ...step,
+            title: "Order Submitted for Review",
+            description: "Professional uploaded deliverables and requested release.",
+            timestampLabel: nowLabel,
+            state: "completed",
+          };
+        }
+        if (step.id.includes("confirm")) {
+          return {
+            ...step,
+            description: `${order.consumerName} is reviewing the final delivery.`,
+            timestampLabel: "Pending...",
+            state: "current",
+          };
+        }
+        return step;
+      });
     },
     disputeProOrderLocal: (state, action: PayloadAction<string>) => {
       const order = state.proItems.find(
@@ -407,8 +517,60 @@ const ordersSlice = createSlice({
           o.code.toLowerCase() === action.payload.toLowerCase()
       );
       if (!order) return;
+      const nowLabel = formatProOrderTimestamp();
+      const placedSubtitle =
+        order.orderTimeline.find((step) => step.id.includes("placed"))
+          ?.subtitle || order.placedAtLabel.replace(/^Placed on\s+/i, "");
+      const startedSubtitle =
+        order.orderTimeline.find((step) => step.id.includes("started"))
+          ?.subtitle ||
+        order.startedAtLabel ||
+        nowLabel;
+
       order.status = "disputed";
       order.escrowStatus = "held";
+      order.orderTimeline = [
+        {
+          id: "tl-placed",
+          title: "Order Placed",
+          subtitle: placedSubtitle,
+          state: "completed",
+        },
+        {
+          id: "tl-started",
+          title: "Order Started",
+          subtitle: startedSubtitle,
+          state: "completed",
+        },
+        {
+          id: "tl-disputed",
+          title: "Dispute Under Review",
+          subtitle: `Moderation team reviewing evidence (${nowLabel})`,
+          state: "active",
+        },
+      ];
+      order.escrowTimeline = [
+        {
+          id: "esc-funded",
+          title: "Payment Funded",
+          description: `Consumer deposited ${order.totalAmountFormatted} into escrow.`,
+          timestampLabel: placedSubtitle,
+          state: "completed",
+        },
+        {
+          id: "esc-dispute",
+          title: "Escrow Frozen (Dispute Opened)",
+          description: "Funds frozen until arbiter resolution.",
+          timestampLabel: nowLabel,
+          state: "current",
+        },
+        {
+          id: "esc-released",
+          title: "Resolution Settlement",
+          description: "Pending arbitration decision.",
+          state: "upcoming",
+        },
+      ];
     },
   },
 });
@@ -424,6 +586,9 @@ export const {
   setProOrdersActiveTab,
   setProOrdersSearchQuery,
   setProOrdersPage,
+  setProOrdersFilters,
+  resetProOrdersFilters,
+  markProOrderReviewedLocal,
   startProOrderLocal,
   completeProOrderLocal,
   disputeProOrderLocal,
@@ -439,6 +604,8 @@ export const selectProOrdersActiveTab = (state: RootState) =>
   state.orders.proActiveTab;
 export const selectProOrdersSearchQuery = (state: RootState) =>
   state.orders.proSearchQuery;
+export const selectProOrdersFilters = (state: RootState) =>
+  state.orders.proFilters;
 export const selectProOrdersPage = (state: RootState) =>
   state.orders.proCurrentPage;
 

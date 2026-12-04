@@ -4,7 +4,7 @@ import { useState, useCallback, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { getDashboardPageTitle, getDashboardRouteConfig } from "@/lib/route-config";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { useAppSelector } from "@/store/hooks";
 import { selectCurrentUser, selectUserRole } from "@/store/slices/authSlice";
 import { selectActivePerspective } from "@/store/slices/uiSlice";
 import { Sidebar } from "../sidebars/sidebars";
@@ -58,6 +58,9 @@ const DEFAULT_PAGE_TITLES: Record<string, string> = {
   "/verification": "Verification",
   "/settings": "Settings",
   "/profile": "My Profile",
+  "/wallet": "Wallet",
+  "/disputes": "Disputes",
+  "/reviews": "Reviews",
   "/notifications": "Notifications",
   "/messages": "Messages",
 };
@@ -107,7 +110,6 @@ function DashboardLayoutContent({
   onMenuClick,
 }: DashboardLayoutContentProps) {
   const pathname = usePathname();
-  const dispatch = useAppDispatch();
   const user = useAppSelector(selectCurrentUser);
   const storeUserRole = useAppSelector(selectUserRole);
   const activePerspective = useAppSelector(selectActivePerspective);

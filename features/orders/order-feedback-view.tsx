@@ -4,12 +4,16 @@ import { MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OrderFeedbackForm } from "@/components/orders/order-feedback-form";
 import { ProOrderReviewForm } from "@/components/orders/professional/pro-order-review-form";
-import { RaiseDisputeModal } from "@/components/modals/order-modals";
+import {
+  OrderPolicyInfoModal,
+  RaiseDisputeModal,
+} from "@/components/modals/order-modals";
 import { DashboardTopBarSlot } from "@/providers/dashboard-top-bar-context";
 import { OrderDetailTopBar } from "@/components/layouts/top-bars/orders/order-detail-top-bar";
 import { ProfessionalOrderSubpageTopBar } from "@/components/layouts/top-bars/orders/professional-orders-top-bar";
 import { useAppSelector } from "@/store/hooks";
 import { selectUserRole } from "@/store/slices/authSlice";
+import { selectAllProOrders } from "@/store/slices/ordersSlice";
 import { selectActivePerspective } from "@/store/slices/uiSlice";
 import { DEFAULT_PROFESSIONAL_ORDERS } from "./data";
 import {
@@ -92,6 +96,8 @@ export function ProfessionalOrderReviewView({
     order,
     values,
     setValues,
+    guidelinesModalOpen,
+    setGuidelinesModalOpen,
     handleBackToDetail,
     handleSubmitReview,
     handleMessageConsumer,
@@ -115,6 +121,20 @@ export function ProfessionalOrderReviewView({
         onSubmit={handleSubmitReview}
         onMessageConsumer={handleMessageConsumer}
         onContactSupport={handleContactSupport}
+        onOpenGuidelines={() => setGuidelinesModalOpen(true)}
+      />
+
+      <OrderPolicyInfoModal
+        isOpen={guidelinesModalOpen}
+        title="MyKostoma Review Guidelines"
+        subtitle={`Order #${order.code}`}
+        points={[
+          "Keep feedback honest, specific, and focused on communication, requirement clarity, and professionalism.",
+          "Avoid sharing phone numbers, private addresses, or external payment requests inside public reviews.",
+          "Submitted client reviews appear in your Reviews -> Given tab and on client order history.",
+        ]}
+        onClose={() => setGuidelinesModalOpen(false)}
+        onContactSupport={handleContactSupport}
       />
     </>
   );
@@ -125,13 +145,20 @@ export function OrderFeedbackView({
 }: OrderFeedbackViewProps) {
   const userRole = useAppSelector(selectUserRole);
   const activePerspective = useAppSelector(selectActivePerspective);
+  const storeProOrders = useAppSelector(selectAllProOrders);
   const effectiveRole = userRole || activePerspective || "consumer";
 
-  const isProOrderId = DEFAULT_PROFESSIONAL_ORDERS.some(
-    (o) =>
-      o.id.toLowerCase() === orderId.toLowerCase() ||
-      o.code.toLowerCase() === orderId.toLowerCase()
-  );
+  const isProOrderId =
+    storeProOrders.some(
+      (o) =>
+        o.id.toLowerCase() === orderId.toLowerCase() ||
+        o.code.toLowerCase() === orderId.toLowerCase()
+    ) ||
+    DEFAULT_PROFESSIONAL_ORDERS.some(
+      (o) =>
+        o.id.toLowerCase() === orderId.toLowerCase() ||
+        o.code.toLowerCase() === orderId.toLowerCase()
+    );
 
   if (effectiveRole === "professional" || isProOrderId) {
     return <ProfessionalOrderReviewView orderId={orderId} />;

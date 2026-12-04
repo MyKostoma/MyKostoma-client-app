@@ -1,7 +1,9 @@
 "use client";
 
-import { AlertTriangle, Info, Landmark, Lock } from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, Info, Landmark, Lock, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { OtpInput } from "@/components/ui/form-fields";
 import { cn } from "@/lib/utils";
 import { formatWalletNaira } from "@/features/wallet/services/walletHelpers";
 import type { ProWithdrawConfirmCardProps } from "../types";
@@ -11,11 +13,25 @@ export function ProWithdrawConfirmCard({
   fee,
   netAmount,
   bankAccount,
+  require2FA = false,
   isSubmitting = false,
   onConfirmWithdraw,
   onBackToEdit,
   className,
 }: ProWithdrawConfirmCardProps) {
+  const [otpCode, setOtpCode] = useState("");
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const isOtpComplete = /^\d{6}$/.test(otpCode);
+
+  const handleConfirmClick = () => {
+    if (require2FA && !isOtpComplete) {
+      setOtpError("Enter a valid 6-digit numeric 2FA code to authorize this payout.");
+      return;
+    }
+    setOtpError(null);
+    onConfirmWithdraw();
+  };
+
   return (
     <div
       className={cn(
@@ -91,6 +107,31 @@ export function ProWithdrawConfirmCard({
           </p>
         </div>
 
+        {require2FA && (
+          <div className="rounded-2xl border border-border bg-secondary/35 p-4 space-y-3 text-center">
+            <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-foreground">
+              <ShieldCheck className="size-4 text-primary" />
+              <span>2FA Withdrawal Verification</span>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Enter your 6-digit authenticator / SMS OTP code (Demo: 123456).
+            </p>
+            <div className="flex justify-center">
+              <OtpInput
+                length={6}
+                value={otpCode}
+                onChange={(val) => {
+                  setOtpCode(val.replace(/\D/g, "").slice(0, 6));
+                  setOtpError(null);
+                }}
+              />
+            </div>
+            {otpError && (
+              <p className="text-xs font-semibold text-error">{otpError}</p>
+            )}
+          </div>
+        )}
+
         <div className="space-y-3 pt-1">
           <Button
             type="button"
@@ -98,7 +139,8 @@ export function ProWithdrawConfirmCard({
             size="lg"
             loading={isSubmitting}
             loadingText="Processing..."
-            onClick={onConfirmWithdraw}
+            disabled={require2FA && !isOtpComplete}
+            onClick={handleConfirmClick}
             className="w-full h-12 rounded-xl text-xs sm:text-sm font-bold shadow-xs"
           >
             Confirm &amp; Withdraw

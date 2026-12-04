@@ -9,6 +9,8 @@ import { ShopServiceGallery } from "@/components/shop/shop-service-gallery";
 import { ShopTrustCards } from "@/components/shop/shop-trust-cards";
 import { ProShopServiceManagementWorkspace } from "@/components/shop/professional/pro-shop-service-management";
 import { DeleteServiceCardModal } from "@/components/modals/delete-service-card-modal";
+import { ServiceAnalyticsModal } from "@/components/modals/service-analytics-modal";
+import { Button } from "@/components/ui/button";
 import { DashboardTopBarSlot } from "@/providers/dashboard-top-bar-context";
 import { ProfessionalShopTopBar } from "@/components/layouts/top-bars/shop/professional-shop-top-bar";
 import { useAppSelector } from "@/store/hooks";
@@ -108,16 +110,20 @@ export function ProfessionalShopServiceDetailView({
   serviceId,
 }: ShopServiceDetailViewProps) {
   const {
+    isMissing,
     service,
     activeImageIndex,
     setActiveImageIndex,
     deleteModalOpen,
     setDeleteModalOpen,
+    analyticsModalOpen,
+    setAnalyticsModalOpen,
     handleBackToShop,
     handleEditService,
     handleTogglePublish,
     handleConfirmDelete,
     handleViewAnalytics,
+    handleCopyShareLink,
   } = useProShopServiceManagement(serviceId);
 
   const statusBadge =
@@ -131,28 +137,54 @@ export function ProfessionalShopServiceDetailView({
     <>
       <DashboardTopBarSlot>
         <ProfessionalShopTopBar
-          title={service.title}
+          title={isMissing ? "Service Not Found" : service.title}
           subtitleBadge="SERVICE DETAIL"
-          statusBadge={statusBadge}
+          statusBadge={isMissing ? undefined : statusBadge}
           onBack={handleBackToShop}
         />
       </DashboardTopBarSlot>
 
-      <ProShopServiceManagementWorkspace
-        service={service}
-        activeImageIndex={activeImageIndex}
-        onSelectImage={setActiveImageIndex}
-        onEditService={handleEditService}
-        onTogglePublish={handleTogglePublish}
-        onRequestDelete={() => setDeleteModalOpen(true)}
-        onViewAnalytics={handleViewAnalytics}
-      />
+      {isMissing ? (
+        <div className="max-w-xl mx-auto rounded-2xl border border-border bg-card p-8 text-center space-y-4">
+          <h2 className="text-lg font-extrabold text-foreground">
+            Service Not Found
+          </h2>
+          <p className="text-xs sm:text-sm text-muted-foreground">
+            This service listing was deleted or does not exist in your shop.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleBackToShop}
+            className="rounded-xl text-xs font-semibold"
+          >
+            Back to My Shop
+          </Button>
+        </div>
+      ) : (
+        <ProShopServiceManagementWorkspace
+          service={service}
+          activeImageIndex={activeImageIndex}
+          onSelectImage={setActiveImageIndex}
+          onEditService={handleEditService}
+          onTogglePublish={handleTogglePublish}
+          onCopyShareLink={handleCopyShareLink}
+          onRequestDelete={() => setDeleteModalOpen(true)}
+          onViewAnalytics={handleViewAnalytics}
+        />
+      )}
 
       <DeleteServiceCardModal
         isOpen={deleteModalOpen}
         serviceTitle={service.title}
         onClose={() => setDeleteModalOpen(false)}
         onConfirmDelete={handleConfirmDelete}
+      />
+
+      <ServiceAnalyticsModal
+        isOpen={analyticsModalOpen}
+        service={service}
+        onClose={() => setAnalyticsModalOpen(false)}
       />
     </>
   );
@@ -163,11 +195,16 @@ export function ShopServiceDetailView({
 }: ShopServiceDetailViewProps) {
   const userRole = useAppSelector(selectUserRole);
   const activePerspective = useAppSelector(selectActivePerspective);
+  const storeProServices = useAppSelector((state) => state.shop.proServices);
   const effectiveRole = userRole || activePerspective || "consumer";
 
-  const isProServiceId = DEFAULT_PRO_SHOP_SERVICES.some(
-    (s) => s.id.toLowerCase() === serviceId.toLowerCase()
-  );
+  const isProServiceId =
+    storeProServices.some(
+      (s) => s.id.toLowerCase() === serviceId.toLowerCase()
+    ) ||
+    DEFAULT_PRO_SHOP_SERVICES.some(
+      (s) => s.id.toLowerCase() === serviceId.toLowerCase()
+    );
 
   if (effectiveRole === "professional" || isProServiceId) {
     return <ProfessionalShopServiceDetailView serviceId={serviceId} />;

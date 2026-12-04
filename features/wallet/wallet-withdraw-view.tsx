@@ -21,6 +21,7 @@ export function WalletWithdrawView({
     bankAccounts,
     selectedBankId,
     selectedBank,
+    require2FA,
     validationError,
     isSubmitting,
     handleAmountChange,
@@ -63,6 +64,7 @@ export function WalletWithdrawView({
             fee={fee}
             netAmount={netAmount}
             bankAccount={selectedBank}
+            require2FA={require2FA}
             isSubmitting={isSubmitting}
             onConfirmWithdraw={handleConfirmWithdraw}
             onBackToEdit={handleBackToEdit}

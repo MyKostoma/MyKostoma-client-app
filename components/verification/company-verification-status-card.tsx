@@ -19,6 +19,7 @@ export function CompanyVerificationStatusCard({
   onShareVerifiedStatus,
   onBackToOverview,
   onStartVerification,
+  onSimulateApproval,
 }: CompanyVerificationStatusCardProps) {
   if (record.status === "verified") {
     const companyName = record.companyName || "Rivera Creative Labs LLC";
@@ -190,12 +191,24 @@ export function CompanyVerificationStatusCard({
         </div>
 
         <div className="space-y-3 pt-1">
+          {onSimulateApproval && (
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              onClick={onSimulateApproval}
+              className="w-full h-11 rounded-lg text-sm font-semibold shadow-xs"
+            >
+              Simulate Approval (Demo)
+            </Button>
+          )}
+
           <Button
             type="button"
-            variant="default"
+            variant={onSimulateApproval ? "outline" : "default"}
             size="sm"
             onClick={onGoToDashboard}
-            className="w-full h-11 rounded-lg text-sm font-semibold shadow-xs"
+            className="w-full h-11 rounded-lg text-sm font-semibold"
           >
             Go to Dashboard
           </Button>

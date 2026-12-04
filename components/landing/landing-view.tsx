@@ -57,7 +57,11 @@ export function LandingView() {
     router.push("/register");
   };
   const handleCategorySelect = (id: string) => {
-    router.push(`/search/category/${id}`);
+    if (id === "view-all") {
+      router.push("/search");
+      return;
+    }
+    router.push(`/search?category=${encodeURIComponent(id)}`);
   };
   const handleConsumerBrowse = () => {
     dispatch(setRegistrationRole("consumer"));
@@ -182,7 +186,7 @@ export function LandingView() {
 
         <CategoriesSection categories={categories} />
 
-        <div className="w-full bg-secondary/40 transition-colors">
+        <div id="how-it-works" className="w-full bg-secondary/40 transition-colors scroll-mt-20">
           <FeaturesSection features={features} />
         </div>
 

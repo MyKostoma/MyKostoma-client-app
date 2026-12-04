@@ -11,6 +11,8 @@ export interface QuotationsListTopBarProps {
   searchQuery: string;
   onSearchChange: (value: string) => void;
   onToggleFilters?: () => void;
+  isFilterOpen?: boolean;
+  activeFiltersCount?: number;
   onMenuClick?: () => void;
   className?: string;
 }
@@ -20,6 +22,8 @@ export function QuotationsListTopBar({
   searchQuery,
   onSearchChange,
   onToggleFilters,
+  isFilterOpen = false,
+  activeFiltersCount = 0,
   onMenuClick,
   className,
 }: QuotationsListTopBarProps) {
@@ -67,13 +71,18 @@ export function QuotationsListTopBar({
 
         <Button
           type="button"
-          variant="outline"
+          variant={isFilterOpen || activeFiltersCount > 0 ? "default" : "outline"}
           size="sm"
           onClick={onToggleFilters}
           leadingIcon={<SlidersHorizontal className="size-3.5" />}
           className="h-9 px-3.5 rounded-lg text-xs font-semibold shrink-0"
         >
-          Filters
+          <span>Filters</span>
+          {activeFiltersCount > 0 && (
+            <span className="ml-1.5 px-1.5 py-0.2 rounded-full bg-primary-foreground/20 text-[10px] font-bold">
+              {activeFiltersCount}
+            </span>
+          )}
         </Button>
       </div>
     </div>

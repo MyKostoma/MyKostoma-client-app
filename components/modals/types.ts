@@ -1,4 +1,4 @@
-import type { Notification } from "@/store/slices/uiSlice";
+import type { NotificationItem } from "@/features/notifications/types";
 import type {
   ConsumerSavedAddress,
   ProfilePortfolioItem,
@@ -19,6 +19,13 @@ import type {
 } from "@/components/disputes/types";
 import type { DisputeGuidelineSection } from "@/features/disputes/data";
 import type { ProPayoutSchedule } from "@/components/wallet/types";
+import type { ProShopProfile, ProShopServiceItem } from "@/components/shop/types";
+import type { ReceiptDocumentData } from "@/lib/receipt-export";
+import type {
+  ConversationItem,
+  DirectoryContact,
+  NewConversationPayload,
+} from "@/features/messages/types";
 import type {
   AddPortfolioProjectPayload,
   ConsumerAddressFormValues,
@@ -28,7 +35,7 @@ import type {
 export interface NotificationModalProps {
   isOpen: boolean;
   onClose: () => void;
-  notifications: Notification[];
+  notifications: NotificationItem[];
   onMarkAsRead: (id: string) => void;
   onMarkSelectedAsRead?: (ids: string[]) => void;
   onMarkAllAsRead: () => void;
@@ -93,11 +100,9 @@ export interface RaiseDisputeModalProps {
 export interface NewConversationModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreateConversation: (payload: {
-    participantName: string;
-    participantRole: string;
-    initialMessage: string;
-  }) => void;
+  directoryContacts?: DirectoryContact[];
+  existingConversations?: ConversationItem[];
+  onCreateConversation: (payload: NewConversationPayload) => void;
 }
 
 export interface DeleteServiceCardModalProps {
@@ -235,6 +240,7 @@ export interface ReelPlayerModalProps {
   activeIndex: number;
   likedReelIds: string[];
   followedCreatorIds: string[];
+  ownCreatorIds?: string[];
   onClose: () => void;
   onChangeIndex: (nextIndex: number) => void;
   onToggleLike: (reelId: string) => void;
@@ -355,6 +361,73 @@ export interface EvidencePreviewModalProps {
   isOpen: boolean;
   attachment: DisputeEvidenceAttachment | null;
   onClose: () => void;
+}
+
+export interface ReceiptModalProps {
+  isOpen: boolean;
+  receipt: ReceiptDocumentData | null;
+  onClose: () => void;
+}
+
+export interface ChatCallModalProps {
+  isOpen: boolean;
+  mode: "audio" | "video";
+  participantName: string;
+  participantRole?: string;
+  avatarUrl?: string;
+  avatarInitials?: string;
+  onClose: () => void;
+}
+
+export interface ChatContactInfoModalProps {
+  isOpen: boolean;
+  conversation: ConversationItem | null;
+  onClose: () => void;
+  onViewProfile?: () => void;
+  onAudioCall?: () => void;
+  onVideoCall?: () => void;
+  onToggleMute?: () => void;
+  onToggleBlock?: () => void;
+}
+
+export interface ServiceAnalyticsModalProps {
+  isOpen: boolean;
+  service: ProShopServiceItem | null;
+  onClose: () => void;
+}
+
+export interface EditShopProfileModalProps {
+  isOpen: boolean;
+  profile: ProShopProfile;
+  onClose: () => void;
+  onSaveProfile: (payload: {
+    shopName: string;
+    location: string;
+    responseTime: string;
+    aboutBio: string;
+  }) => void;
+}
+
+export interface ConsumerOrderProfileModalProps {
+  isOpen: boolean;
+  consumerName: string;
+  consumerAvatarUrl?: string;
+  consumerLocation: string;
+  consumerJoined: string;
+  consumerOrdersCount: string;
+  orderCode: string;
+  serviceTitle: string;
+  onClose: () => void;
+  onMessageConsumer: () => void;
+}
+
+export interface OrderPolicyInfoModalProps {
+  isOpen: boolean;
+  title: string;
+  subtitle?: string;
+  points: string[];
+  onClose: () => void;
+  onContactSupport?: () => void;
 }
 
 

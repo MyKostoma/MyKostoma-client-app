@@ -18,9 +18,20 @@ export type WalletTransactionStatus =
 
 export type WalletFundingMethod = "bank-transfer" | "card";
 
-export type WalletFundingStep = "amount-method" | "transfer-instructions";
+export type WalletFundingStep =
+  | "amount-method"
+  | "transfer-instructions"
+  | "card-checkout";
 
 export type WalletFundingStatusState = "pending" | "success" | "failed";
+
+export interface SavedPaymentCard {
+  id: string;
+  brand: "Visa" | "Mastercard" | "Verve";
+  last4: string;
+  expiry: string;
+  holderName: string;
+}
 
 export interface WalletBalanceSummary {
   availableBalance: number;
@@ -133,6 +144,23 @@ export interface WalletBankTransferCardProps {
   className?: string;
 }
 
+export interface WalletCardPaymentCardProps {
+  amount: number;
+  reference: string;
+  savedCards: SavedPaymentCard[];
+  isProcessing?: boolean;
+  onCompleteCardPayment: (payload: {
+    brand: "Visa" | "Mastercard" | "Verve";
+    last4: string;
+    expiry: string;
+    holderName: string;
+    saveCard: boolean;
+    isNewCard: boolean;
+  }) => void;
+  onCancel: () => void;
+  className?: string;
+}
+
 export interface WalletFundingStatusCardProps {
   status: WalletFundingStatusState;
   amount: number;
@@ -141,6 +169,9 @@ export interface WalletFundingStatusCardProps {
   failureTitle?: string;
   failureMessage?: string;
   failureReason?: string;
+  isVerifying?: boolean;
+  onVerifyTransferNow?: () => void;
+  onViewReceipt?: () => void;
   onBackToWallet: () => void;
   onViewTransactions: () => void;
   onRetryFunding: () => void;
@@ -243,6 +274,9 @@ export interface ProTransactionFiltersState {
   month: string;
   type: string;
   status: string;
+  minAmount?: string;
+  maxAmount?: string;
+  paymentMethod?: string;
 }
 
 export interface ProBankAccountFormValues {
@@ -274,6 +308,8 @@ export interface ProWalletTransactionsHistoryProps {
   summary: ProWalletSummary;
   transactions: ProWalletTransactionItem[];
   filters: ProTransactionFiltersState;
+  moreFiltersOpen?: boolean;
+  activeExtraFiltersCount?: number;
   monthOptions: SelectOption[];
   typeOptions: SelectOption[];
   statusOptions: SelectOption[];
@@ -286,6 +322,10 @@ export interface ProWalletTransactionsHistoryProps {
   onMonthChange: (value: string) => void;
   onTypeChange: (value: string) => void;
   onStatusChange: (value: string) => void;
+  onMinAmountChange?: (value: string) => void;
+  onMaxAmountChange?: (value: string) => void;
+  onPaymentMethodChange?: (value: string) => void;
+  onResetFilters?: () => void;
   onMoreFilters: () => void;
   onExportCsv: () => void;
   onSelectTransaction: (transaction: ProWalletTransactionItem) => void;
@@ -360,6 +400,7 @@ export interface ProWithdrawConfirmCardProps {
   fee: number;
   netAmount: number;
   bankAccount: ProBankAccount;
+  require2FA?: boolean;
   isSubmitting?: boolean;
   onConfirmWithdraw: () => void;
   onBackToEdit: () => void;

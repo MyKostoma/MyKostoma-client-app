@@ -18,9 +18,11 @@ export function LandingNavbar({
 }: LandingNavbarProps) {
   const {
     isUserLoggedIn,
+    currentUser,
     handleLogout,
     handleLogin,
     handleRegister,
+    handleDashboardNavigate,
     isDark,
     mounted,
     toggleTheme,
@@ -79,14 +81,24 @@ export function LandingNavbar({
 
           <div className="hidden md:flex items-center gap-3">
             {isUserLoggedIn ? (
-              <Button
-                variant="default"
-                size="sm"
-                onClick={handleLogout}
-                className="h-8 px-4 text-xs font-semibold rounded-md shadow-2xs"
-              >
-                Logout
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDashboardNavigate}
+                  className="h-8 px-4 text-xs font-semibold rounded-md"
+                >
+                  {currentUser?.role === "professional" ? "Dashboard" : "My Workspace"}
+                </Button>
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={handleLogout}
+                  className="h-8 px-4 text-xs font-semibold rounded-md shadow-2xs"
+                >
+                  Logout
+                </Button>
+              </>
             ) : (
               <>
                 <Button
@@ -129,14 +141,24 @@ export function LandingNavbar({
       {mobileMenuOpen && (
         <div className="md:hidden border-t border-border/70 bg-card px-4 py-4 space-y-2.5 animate-in fade-in slide-in-from-top-2 duration-150">
           {isUserLoggedIn ? (
-            <Button
-              variant="default"
-              size="sm"
-              onClick={handleLogout}
-              className="w-full h-10 text-xs font-semibold rounded-lg shadow-2xs justify-center"
-            >
-              Logout
-            </Button>
+            <div className="flex flex-col gap-2.5">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleDashboardNavigate}
+                className="w-full h-10 text-xs font-semibold rounded-lg justify-center"
+              >
+                {currentUser?.role === "professional" ? "Dashboard" : "My Workspace"}
+              </Button>
+              <Button
+                variant="default"
+                size="sm"
+                onClick={handleLogout}
+                className="w-full h-10 text-xs font-semibold rounded-lg shadow-2xs justify-center"
+              >
+                Logout
+              </Button>
+            </div>
           ) : (
             <div className="flex flex-col gap-2.5">
               <Button

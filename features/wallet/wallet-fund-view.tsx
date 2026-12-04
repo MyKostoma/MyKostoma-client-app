@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { WalletFundAmountForm } from "@/components/wallet/wallet-fund-amount-form";
 import { WalletBankTransferCard } from "@/components/wallet/wallet-bank-transfer-card";
+import { WalletCardPaymentCard } from "@/components/wallet/wallet-card-payment-card";
 import { WalletTopBar } from "@/components/layouts/top-bars/wallet/wallet-top-bar";
 import { DashboardTopBarSlot } from "@/providers/dashboard-top-bar-context";
 import { useWalletFundService } from "./services/walletApi";
@@ -31,16 +32,20 @@ export function WalletFundView({
     step,
     amountInput,
     parsedAmount,
+    reference,
     quickAmounts,
     selectedMethod,
     setSelectedMethod,
+    savedCards,
     canContinue,
     isConfirming,
+    isCardProcessing,
     bankDetails,
     copiedField,
     handleAmountInputChange,
     handleSelectQuickAmount,
     handleContinue,
+    handleCompleteCardPayment,
     handleCopyField,
     handleConfirmTransfer,
     handleCancelTransfer,
@@ -50,7 +55,9 @@ export function WalletFundView({
   const topBarSubtitle =
     step === "amount-method"
       ? "Step 1: Choose amount and method"
-      : "Step 2: Complete the bank transfer";
+      : step === "card-checkout"
+        ? "Step 2: Authorize card payment"
+        : "Step 2: Complete the bank transfer";
 
   return (
     <>
@@ -73,6 +80,15 @@ export function WalletFundView({
             onSelectQuickAmount={handleSelectQuickAmount}
             onSelectMethod={setSelectedMethod}
             onContinue={handleContinue}
+          />
+        ) : step === "card-checkout" ? (
+          <WalletCardPaymentCard
+            amount={parsedAmount}
+            reference={reference}
+            savedCards={savedCards}
+            isProcessing={isCardProcessing}
+            onCompleteCardPayment={handleCompleteCardPayment}
+            onCancel={handleCancelTransfer}
           />
         ) : (
           <WalletBankTransferCard

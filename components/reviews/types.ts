@@ -17,6 +17,8 @@ export interface ReviewResponseRecord {
   repliedAtLabel: string;
   repliedAtISO: string;
   editRequested?: boolean;
+  pendingEditText?: string;
+  pendingEditReason?: string;
 }
 
 export interface ReviewRecord {

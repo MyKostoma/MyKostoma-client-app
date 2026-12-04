@@ -4,20 +4,29 @@ import { useEffect, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
+  Calendar,
   CheckCircle2,
   Info,
+  MapPin,
+  MessageSquare,
   ShieldCheck,
+  ShoppingBag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FallbackImage } from "@/components/ui/fallback-image";
 import { Input, Textarea } from "@/components/ui/form-fields";
 import type {
   CancelOrderModalProps,
+  ConsumerOrderProfileModalProps,
+  OrderPolicyInfoModalProps,
   RaiseDisputeModalProps,
   ReleaseMilestoneModalProps,
 } from "./types";
 
 export type {
   CancelOrderModalProps,
+  ConsumerOrderProfileModalProps,
+  OrderPolicyInfoModalProps,
   RaiseDisputeModalProps,
   ReleaseMilestoneModalProps,
 } from "./types";
@@ -359,6 +368,207 @@ export function RaiseDisputeModal({
           >
             Submit Dispute
           </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ConsumerOrderProfileModal({
+  isOpen,
+  consumerName,
+  consumerAvatarUrl,
+  consumerLocation,
+  consumerJoined,
+  consumerOrdersCount,
+  orderCode,
+  serviceTitle,
+  onClose,
+  onMessageConsumer,
+}: ConsumerOrderProfileModalProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="consumer-order-profile-title"
+    >
+      <div
+        className="fixed inset-0 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      <div className="relative z-10 w-full max-w-md rounded-2xl border border-border bg-card p-6 sm:p-7 shadow-xl space-y-5 animate-in zoom-in-95 duration-150">
+        <div className="flex items-center gap-3.5">
+          <FallbackImage
+            src={consumerAvatarUrl}
+            alt={consumerName}
+            variant="avatar"
+            className="size-14 text-sm shrink-0"
+          />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <h2
+                id="consumer-order-profile-title"
+                className="text-base sm:text-lg font-bold text-foreground truncate"
+              >
+                {consumerName}
+              </h2>
+              <ShieldCheck className="size-4 text-info shrink-0" />
+            </div>
+            <p className="inline-flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
+              <MapPin className="size-3.5 shrink-0" />
+              <span className="truncate">{consumerLocation}</span>
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-xl bg-secondary/45 border border-border/60 p-4 space-y-3 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+              <Calendar className="size-3.5 shrink-0" />
+              Member Since
+            </span>
+            <span className="font-bold text-foreground">{consumerJoined}</span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+              <ShoppingBag className="size-3.5 shrink-0" />
+              Orders With You
+            </span>
+            <span className="font-bold text-foreground">
+              {consumerOrdersCount}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60">
+            <span className="text-muted-foreground">Current Order</span>
+            <span className="font-bold text-foreground truncate max-w-[200px]">
+              #{orderCode} • {serviceTitle}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 pt-1">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onClose}
+            className="flex-1 h-10 rounded-lg text-xs font-semibold"
+          >
+            Close
+          </Button>
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            onClick={() => {
+              onClose();
+              onMessageConsumer();
+            }}
+            leadingIcon={<MessageSquare className="size-3.5" />}
+            className="flex-1 h-10 rounded-lg text-xs font-semibold shadow-xs"
+          >
+            Message Client
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function OrderPolicyInfoModal({
+  isOpen,
+  title,
+  subtitle,
+  points,
+  onClose,
+  onContactSupport,
+}: OrderPolicyInfoModalProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="order-policy-info-title"
+    >
+      <div
+        className="fixed inset-0 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      <div className="relative z-10 w-full max-w-md rounded-2xl border border-border bg-card p-6 sm:p-7 shadow-xl space-y-5 animate-in zoom-in-95 duration-150">
+        <div className="flex items-start gap-3">
+          <div className="size-10 rounded-xl bg-secondary text-foreground flex items-center justify-center shrink-0">
+            <Info className="size-5" />
+          </div>
+          <div className="space-y-1 min-w-0">
+            <h2
+              id="order-policy-info-title"
+              className="text-base sm:text-lg font-bold text-foreground tracking-tight"
+            >
+              {title}
+            </h2>
+            {subtitle && (
+              <p className="text-xs text-muted-foreground">{subtitle}</p>
+            )}
+          </div>
+        </div>
+
+        <ul className="space-y-2.5 text-xs text-muted-foreground leading-relaxed list-disc pl-4">
+          {points.map((point, index) => (
+            <li key={index}>{point}</li>
+          ))}
+        </ul>
+
+        <div className="flex items-center gap-3 pt-1">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onClose}
+            className="flex-1 h-10 rounded-lg text-xs font-semibold"
+          >
+            Got it
+          </Button>
+          {onContactSupport && (
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              onClick={() => {
+                onClose();
+                onContactSupport();
+              }}
+              className="flex-1 h-10 rounded-lg text-xs font-semibold"
+            >
+              Contact Support
+            </Button>
+          )}
         </div>
       </div>
     </div>

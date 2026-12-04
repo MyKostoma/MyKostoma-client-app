@@ -4,7 +4,7 @@ import type { FormEvent } from "react";
 import Link from "next/link";
 import { CheckCircle2, ChevronRight, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FormField, Input } from "@/components/ui/form-fields";
+import { FormField, Input, Switch } from "@/components/ui/form-fields";
 import { cn } from "@/lib/utils";
 import type { PasswordSettingsFormProps } from "./types";
 
@@ -20,12 +20,14 @@ export function PasswordSettingsForm({
   newError,
   confirmError,
   isSaving = false,
+  twoFactorEnabled = false,
   onCurrentChange,
   onNewChange,
   onConfirmChange,
   onToggleShowCurrent,
   onToggleShowNew,
   onToggleShowConfirm,
+  onToggleTwoFactor,
   onForgotPassword,
   onCancel,
   onSubmit,
@@ -231,6 +233,54 @@ export function PasswordSettingsForm({
           </div>
         </div>
       </div>
+
+      {/* Two-Factor Authentication Section */}
+      {onToggleTwoFactor && (
+        <div
+          id="two-factor"
+          className="scroll-mt-20 pt-4 border-t border-border/80 grid grid-cols-1 md:grid-cols-12 gap-5 items-start"
+        >
+          <div className="md:col-span-4 space-y-1">
+            <h3 className="text-sm font-bold text-foreground">
+              Two-Factor Authentication (2FA)
+            </h3>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Protect wallet withdrawals and sensitive security actions with a
+              6-digit verification step.
+            </p>
+          </div>
+
+          <div className="md:col-span-8 rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-2xs flex items-center justify-between gap-4">
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-bold text-foreground">
+                  Withdrawal &amp; Login 2FA
+                </p>
+                <span
+                  className={cn(
+                    "px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider",
+                    twoFactorEnabled
+                      ? "bg-success-bg text-success"
+                      : "bg-secondary text-muted-foreground"
+                  )}
+                >
+                  {twoFactorEnabled ? "Enabled" : "Disabled"}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Require a one-time 6-digit security code when authorizing bank
+                withdrawals.
+              </p>
+            </div>
+
+            <Switch
+              checked={twoFactorEnabled}
+              aria-label="Toggle two-factor authentication"
+              onCheckedChange={onToggleTwoFactor}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Actions */}
       <div className="pt-4 border-t border-border/80 flex items-center justify-end gap-3">

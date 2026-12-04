@@ -1,4 +1,4 @@
-import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import { createSelector, createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import { baseApi } from "@/store/api/baseApi";
 import type { RootState } from "@/store";
 import type {
@@ -109,6 +109,11 @@ export const notificationsSlice = createSlice({
         item.archived = false;
       }
     },
+    clearInboxNotificationsLocal: (state) => {
+      state.items.forEach((n) => {
+        n.archived = true;
+      });
+    },
     restoreMockNotifications: (state) => {
       state.items = DEFAULT_NOTIFICATIONS;
       state.status = "idle";
@@ -130,6 +135,7 @@ export const {
   markAllNotificationsAsReadLocal,
   archiveNotificationLocal,
   unarchiveNotificationLocal,
+  clearInboxNotificationsLocal,
   restoreMockNotifications,
   setNotificationsStatus,
 } = notificationsSlice.actions;
@@ -146,8 +152,15 @@ export const selectNotificationsStatus = (state: RootState) =>
 export const selectNotificationsError = (state: RootState) =>
   state.notifications.error;
 
-export const selectNotificationsUnreadCount = (state: RootState) =>
-  state.notifications.items.filter((n) => !n.read && !n.archived).length;
+export const selectInboxNotifications = createSelector(
+  [selectAllNotifications],
+  (items) => items.filter((n) => !n.archived)
+);
+
+export const selectNotificationsUnreadCount = createSelector(
+  [selectAllNotifications],
+  (items) => items.filter((n) => !n.read && !n.archived).length
+);
 
 export const selectNotificationsCounts = (state: RootState) => {
   const items = state.notifications.items;

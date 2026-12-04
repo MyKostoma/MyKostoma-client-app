@@ -114,13 +114,22 @@ export function RequestRevisionView({
 }: RequestRevisionViewProps) {
   const userRole = useAppSelector(selectUserRole);
   const activePerspective = useAppSelector(selectActivePerspective);
+  const storeProQuotations = useAppSelector(
+    (state) => state.quotations.proItems
+  );
   const effectiveRole = userRole || activePerspective || "consumer";
 
-  const isProQuoteId = DEFAULT_PROFESSIONAL_QUOTATIONS.some(
-    (q) =>
-      q.id.toLowerCase() === quotationId.toLowerCase() ||
-      q.code.toLowerCase() === quotationId.toLowerCase()
-  );
+  const isProQuoteId =
+    storeProQuotations.some(
+      (q) =>
+        q.id.toLowerCase() === quotationId.toLowerCase() ||
+        q.code.toLowerCase() === quotationId.toLowerCase()
+    ) ||
+    DEFAULT_PROFESSIONAL_QUOTATIONS.some(
+      (q) =>
+        q.id.toLowerCase() === quotationId.toLowerCase() ||
+        q.code.toLowerCase() === quotationId.toLowerCase()
+    );
 
   if (effectiveRole === "professional" || isProQuoteId) {
     return <ProfessionalUpdateQuoteView quotationId={quotationId} />;

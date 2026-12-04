@@ -9,6 +9,8 @@ import { usePasswordSettingsService } from "@/features/settings/services/setting
 export function PasswordSettingsView() {
   const {
     isProfessional,
+    twoFactorEnabled,
+    handleToggleTwoFactor,
     currentPassword,
     setCurrentPassword,
     newPassword,
@@ -50,12 +52,14 @@ export function PasswordSettingsView() {
           newError={newError}
           confirmError={confirmError}
           isSaving={isSaving}
+          twoFactorEnabled={twoFactorEnabled}
           onCurrentChange={setCurrentPassword}
           onNewChange={setNewPassword}
           onConfirmChange={setConfirmPassword}
           onToggleShowCurrent={toggleShowCurrent}
           onToggleShowNew={toggleShowNew}
           onToggleShowConfirm={toggleShowConfirm}
+          onToggleTwoFactor={handleToggleTwoFactor}
           onForgotPassword={handleForgotPassword}
           onCancel={handleCancel}
           onSubmit={handleSubmit}

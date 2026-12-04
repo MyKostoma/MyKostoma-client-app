@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Bell, ChevronDown, Menu } from "lucide-react";
+import { ArrowLeft, Bell, Menu } from "lucide-react";
 import { SearchInput } from "@/components/ui/form-fields";
 import { cn } from "@/lib/utils";
 import { useDashboardMobileMenu } from "@/providers/dashboard-top-bar-context";
+import { useAppSelector } from "@/store/hooks";
+import { selectNotificationsUnreadCount } from "@/store/slices/notificationsSlice";
 
 export interface ProfessionalOrdersListTopBarProps {
   searchQuery: string;
@@ -21,6 +23,7 @@ export function ProfessionalOrdersListTopBar({
 }: ProfessionalOrdersListTopBarProps) {
   const contextMenuClick = useDashboardMobileMenu();
   const effectiveMenuClick = onMenuClick ?? contextMenuClick;
+  const unreadNotifications = useAppSelector(selectNotificationsUnreadCount);
 
   return (
     <div
@@ -61,15 +64,12 @@ export function ProfessionalOrdersListTopBar({
           className="relative size-9 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/70 transition-colors"
         >
           <Bell className="size-4" />
-          <span className="absolute top-1.5 right-1.5 size-4 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
-            3
-          </span>
+          {unreadNotifications > 0 && (
+            <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
+              {unreadNotifications > 9 ? "9+" : unreadNotifications}
+            </span>
+          )}
         </Link>
-
-        <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
-          <span>English</span>
-          <ChevronDown className="size-3.5" />
-        </span>
       </div>
     </div>
   );
@@ -90,6 +90,7 @@ export function ProfessionalOrderSubpageTopBar({
 }: ProfessionalOrderSubpageTopBarProps) {
   const contextMenuClick = useDashboardMobileMenu();
   const effectiveMenuClick = onMenuClick ?? contextMenuClick;
+  const unreadNotifications = useAppSelector(selectNotificationsUnreadCount);
 
   return (
     <div
@@ -113,10 +114,10 @@ export function ProfessionalOrderSubpageTopBar({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer min-w-0"
         >
-          <ArrowLeft className="size-4" />
-          <span>{backLabel}</span>
+          <ArrowLeft className="size-4 shrink-0" />
+          <span className="truncate">{backLabel}</span>
         </button>
       </div>
 
@@ -127,15 +128,12 @@ export function ProfessionalOrderSubpageTopBar({
           className="relative size-9 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/70 transition-colors"
         >
           <Bell className="size-4" />
-          <span className="absolute top-1.5 right-1.5 size-4 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
-            3
-          </span>
+          {unreadNotifications > 0 && (
+            <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
+              {unreadNotifications > 9 ? "9+" : unreadNotifications}
+            </span>
+          )}
         </Link>
-
-        <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
-          <span>English</span>
-          <ChevronDown className="size-3.5" />
-        </span>
       </div>
     </div>
   );

@@ -16,10 +16,19 @@ export function ReelUploadSuccess({
   title,
   thumbnailUrl,
   followersCountLabel,
+  visibility = "public",
+  scheduledLabel,
   onViewReel,
   onDone,
   onSharePlatform,
 }: ReelUploadSuccessProps) {
+  const headingText =
+    visibility === "draft"
+      ? "Reel Saved as Draft!"
+      : visibility === "scheduled"
+        ? "Reel Scheduled Successfully!"
+        : "Reel Uploaded Successfully!";
+
   return (
     <div className="max-w-lg mx-auto py-4 sm:py-6 space-y-5">
       <div className="rounded-2xl border border-border bg-card p-6 sm:p-10 shadow-2xs text-center space-y-5">
@@ -34,19 +43,44 @@ export function ReelUploadSuccess({
 
         <div className="space-y-2">
           <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground">
-            Reel Uploaded Successfully!
+            {headingText}
           </h2>
-          <p className="text-xs sm:text-sm text-muted-foreground max-w-sm mx-auto leading-relaxed">
-            Your reel{" "}
-            <strong className="font-semibold text-foreground">
-              &ldquo;{title}&rdquo;
-            </strong>{" "}
-            is now live and being shared with your{" "}
-            <strong className="font-bold text-success">
-              {followersCountLabel}
-            </strong>
-            .
-          </p>
+          {visibility === "draft" ? (
+            <p className="text-xs sm:text-sm text-muted-foreground max-w-sm mx-auto leading-relaxed">
+              Your reel{" "}
+              <strong className="font-semibold text-foreground">
+                &ldquo;{title}&rdquo;
+              </strong>{" "}
+              has been saved to your private Drafts in My Reels. Publish it
+              whenever you&apos;re ready.
+            </p>
+          ) : visibility === "scheduled" ? (
+            <p className="text-xs sm:text-sm text-muted-foreground max-w-sm mx-auto leading-relaxed">
+              Your reel{" "}
+              <strong className="font-semibold text-foreground">
+                &ldquo;{title}&rdquo;
+              </strong>{" "}
+              is queued for release{" "}
+              {scheduledLabel ? (
+                <strong className="font-bold text-info">{scheduledLabel}</strong>
+              ) : (
+                "in your Scheduled tab"
+              )}
+              .
+            </p>
+          ) : (
+            <p className="text-xs sm:text-sm text-muted-foreground max-w-sm mx-auto leading-relaxed">
+              Your reel{" "}
+              <strong className="font-semibold text-foreground">
+                &ldquo;{title}&rdquo;
+              </strong>{" "}
+              is now live and being shared with your{" "}
+              <strong className="font-bold text-success">
+                {followersCountLabel}
+              </strong>
+              .
+            </p>
+          )}
         </div>
 
         {/* Uploaded Reel Thumbnail Preview */}

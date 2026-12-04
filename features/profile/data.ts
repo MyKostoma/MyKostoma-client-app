@@ -10,6 +10,8 @@ import type {
 import { SEARCH_PROFESSIONALS_DATA } from "@/features/consumer/search/data";
 import { DEFAULT_FEATURED_PROFESSIONALS } from "@/features/consumer/home/data";
 import { DEFAULT_SHOP_SERVICES } from "@/features/shop/data";
+import { DEFAULT_QUOTATIONS } from "@/features/quotations/data";
+import { DEFAULT_CONSUMER_ORDERS } from "@/features/orders/data";
 import { formatDelivery, findShopCategoryById } from "@/features/shop/services/shopHelpers";
 
 export const PROFESSIONAL_CATEGORY_OPTIONS: readonly string[] = [
@@ -1463,6 +1465,144 @@ export function getProfessionalProfileById(id: string): ProfessionalProfileData 
         "Can I order a custom package?",
         "What is your earliest delivery window?",
         "Can we discuss project specifics?",
+      ],
+    };
+  }
+
+  // Look up in Quotations provider registry
+  const quoteProvider = DEFAULT_QUOTATIONS.find(
+    (q) => q.providerId.toLowerCase() === id.toLowerCase()
+  );
+  if (quoteProvider) {
+    return {
+      id: quoteProvider.providerId,
+      name: quoteProvider.providerName,
+      roleTitle: `${quoteProvider.providerRole} • ${quoteProvider.requestLocation}`,
+      verificationLabel: quoteProvider.providerVerified
+        ? "VERIFIED PROFESSIONAL"
+        : "REGISTERED ARTISAN",
+      verificationType: quoteProvider.providerVerified ? "company" : "individual",
+      location: quoteProvider.requestLocation,
+      rating: quoteProvider.rating,
+      reviewCount: quoteProvider.reviewsCount,
+      experienceLabel: `${quoteProvider.jobsCompleted}+ Jobs Completed`,
+      avatarUrl:
+        "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80",
+      bio: `${quoteProvider.providerName} specializes in ${quoteProvider.requestService} across ${quoteProvider.requestLocation}. ${quoteProvider.proposalSummary}`,
+      responseTimeText: "Under 2 hours",
+      services: [
+        {
+          id: `${quoteProvider.providerId}-svc-1`,
+          title: quoteProvider.requestTitle,
+          description: quoteProvider.proposalSummary,
+          tags: [quoteProvider.warrantyLabel, quoteProvider.estimatedDuration],
+          priceLabel: "RECENT QUOTE",
+          priceValue: quoteProvider.totalAmount,
+          ctaLabel: "REQUEST QUOTE",
+          ctaVariant: "default",
+          iconName: "briefcase",
+          iconVariant: "info",
+        },
+      ],
+      portfolio: [
+        {
+          id: `${quoteProvider.providerId}-port-1`,
+          title: `${quoteProvider.requestTitle} Showcase`,
+          category: quoteProvider.requestService,
+          imageUrl:
+            "https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=900&q=80",
+        },
+      ],
+      ratingBreakdown: [
+        { stars: 5, percentage: 85 },
+        { stars: 4, percentage: 12 },
+        { stars: 3, percentage: 3 },
+      ],
+      reviews: [
+        {
+          id: `${quoteProvider.providerId}-rev-1`,
+          authorName: "Chinedu Okafor",
+          authorRole: "Verified Homeowner",
+          timeAgo: "2 weeks ago",
+          avatarUrl:
+            "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80",
+          rating: Math.round(quoteProvider.rating),
+          comment: `Transparent pricing and reliable delivery from ${quoteProvider.providerName}.`,
+        },
+      ],
+      quickActions: [
+        "Can you share your earliest availability?",
+        "Is the warranty included in your quote?",
+        "Can we discuss material options?",
+      ],
+    };
+  }
+
+  // Look up in Consumer Orders provider registry
+  const orderProvider = DEFAULT_CONSUMER_ORDERS.find(
+    (o) => o.providerId.toLowerCase() === id.toLowerCase()
+  );
+  if (orderProvider) {
+    return {
+      id: orderProvider.providerId,
+      name: orderProvider.providerName,
+      roleTitle: `${orderProvider.serviceArea} • ${orderProvider.providerLocation}`,
+      verificationLabel: orderProvider.providerVerified
+        ? "VERIFIED PROFESSIONAL"
+        : "REGISTERED ARTISAN",
+      verificationType: orderProvider.providerVerified ? "company" : "individual",
+      location: orderProvider.providerLocation,
+      rating: orderProvider.providerRating,
+      reviewCount: orderProvider.providerReviewsCount,
+      experienceLabel: `Member since ${orderProvider.providerMemberSince}`,
+      avatarUrl:
+        orderProvider.providerAvatar ??
+        "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80",
+      bio: `${orderProvider.providerName} is an experienced ${orderProvider.serviceArea} specialist serving ${orderProvider.providerLocation}.`,
+      responseTimeText: orderProvider.providerResponseTime,
+      services: [
+        {
+          id: `${orderProvider.providerId}-svc-1`,
+          title: orderProvider.title,
+          description: `Full ${orderProvider.serviceArea} delivery with milestone escrow protection.`,
+          tags: ["Escrow Protected", orderProvider.serviceArea],
+          priceLabel: "TYPICAL PROJECT",
+          priceValue: orderProvider.totalAmount,
+          ctaLabel: "REQUEST QUOTE",
+          ctaVariant: "default",
+          iconName: "briefcase",
+          iconVariant: "info",
+        },
+      ],
+      portfolio: [
+        {
+          id: `${orderProvider.providerId}-port-1`,
+          title: orderProvider.title,
+          category: orderProvider.serviceArea,
+          imageUrl:
+            "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80",
+        },
+      ],
+      ratingBreakdown: [
+        { stars: 5, percentage: 86 },
+        { stars: 4, percentage: 11 },
+        { stars: 3, percentage: 3 },
+      ],
+      reviews: [
+        {
+          id: `${orderProvider.providerId}-rev-1`,
+          authorName: "Tolu Adeyemi",
+          authorRole: "Verified Client",
+          timeAgo: "1 month ago",
+          avatarUrl:
+            "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80",
+          rating: 5,
+          comment: `Excellent work by ${orderProvider.providerName} on our ${orderProvider.serviceArea} project.`,
+        },
+      ],
+      quickActions: [
+        "Are you available for a similar project?",
+        "Can we schedule a site visit?",
       ],
     };
   }

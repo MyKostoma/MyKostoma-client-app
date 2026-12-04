@@ -5,17 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, ChevronRight, HelpCircle, Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import {
-  clearNotifications,
-  markAllNotificationsAsRead,
-  markNotificationAsRead,
-  removeNotification,
-  resetMockNotifications,
-  selectNotifications,
-  selectUnreadNotificationsCount,
-} from "@/store/slices/uiSlice";
 import { NotificationModal } from "@/components/modals/notification-modal";
+import { useNotificationModalService } from "@/features/notifications/services/notificationsApi";
 import { useDashboardMobileMenu } from "@/providers/dashboard-top-bar-context";
 import type { VerificationTopBarProps } from "../types";
 
@@ -30,9 +21,15 @@ export function VerificationTopBar({
   const router = useRouter();
   const contextMenuClick = useDashboardMobileMenu();
   const effectiveMenuClick = onMenuClick ?? contextMenuClick;
-  const dispatch = useAppDispatch();
-  const notifications = useAppSelector(selectNotifications);
-  const unreadNotifs = useAppSelector(selectUnreadNotificationsCount);
+  const {
+    notifications,
+    unreadCount: unreadNotifs,
+    markAsRead,
+    markAllAsRead,
+    archiveNotification,
+    clearAll,
+    restoreMock,
+  } = useNotificationModalService();
   const [notificationModalOpen, setNotificationModalOpen] = useState(false);
 
   const handleHelpClick = () => {
@@ -130,11 +127,11 @@ export function VerificationTopBar({
             isOpen={notificationModalOpen}
             onClose={() => setNotificationModalOpen(false)}
             notifications={notifications}
-            onMarkAsRead={(id) => dispatch(markNotificationAsRead(id))}
-            onMarkAllAsRead={() => dispatch(markAllNotificationsAsRead())}
-            onRemoveNotification={(id) => dispatch(removeNotification(id))}
-            onClearAll={() => dispatch(clearNotifications())}
-            onRestoreMock={() => dispatch(resetMockNotifications())}
+            onMarkAsRead={markAsRead}
+            onMarkAllAsRead={markAllAsRead}
+            onRemoveNotification={archiveNotification}
+            onClearAll={clearAll}
+            onRestoreMock={restoreMock}
           />
         </div>
 

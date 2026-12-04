@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FallbackImage } from "@/components/ui/fallback-image";
+import { Select } from "@/components/ui/form-fields";
 import {
   Pagination,
   PaginationContent,
@@ -28,6 +29,7 @@ export function ProfilePortfolioTab({
   onPageChange,
   onItemClick,
   onAddProject,
+  onDeleteProject,
 }: ProfilePortfolioTabProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pillRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -105,22 +107,18 @@ export function ProfilePortfolioTab({
           )}
 
           <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">Sort by:</span>
-            <div className="relative">
-              <select
-                aria-label="Sort portfolio projects"
-                value={sortBy}
-                onChange={(e) =>
-                  onSortChange(e.target.value as ProfileSortPortfolio)
-                }
-                className="h-9 pl-3.5 pr-8 rounded-xl border border-border bg-card text-xs font-semibold text-foreground appearance-none outline-none focus:border-ring focus:ring-2 focus:ring-ring/20 cursor-pointer"
-              >
-                <option value="newest">Newest First</option>
-                <option value="oldest">Oldest First</option>
-                <option value="title">Title (A–Z)</option>
-              </select>
-              <ChevronDown className="size-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
+            <span className="text-xs text-muted-foreground shrink-0">Sort by:</span>
+            <Select
+              aria-label="Sort portfolio projects"
+              value={sortBy}
+              onChange={(value) => onSortChange(value as ProfileSortPortfolio)}
+              options={[
+                { label: "Newest First", value: "newest" },
+                { label: "Oldest First", value: "oldest" },
+                { label: "Title (A–Z)", value: "title" },
+              ]}
+              className="w-40"
+            />
           </div>
         </div>
       </div>
@@ -143,13 +141,27 @@ export function ProfilePortfolioTab({
               onClick={() => onItemClick(item)}
               className="group rounded-2xl border border-border bg-card overflow-hidden shadow-2xs hover:shadow-md transition-all cursor-pointer flex flex-col"
             >
-              <div className="aspect-16/10 w-full bg-secondary overflow-hidden">
+              <div className="relative aspect-16/10 w-full bg-secondary overflow-hidden">
                 <FallbackImage
                   src={item.imageUrl}
                   alt={item.title}
                   fallbackType="portfolio"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 select-none"
                 />
+                {isOwner && onDeleteProject && (
+                  <button
+                    type="button"
+                    aria-label={`Remove ${item.title}`}
+                    title="Remove project"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteProject(item.id);
+                    }}
+                    className="absolute top-3 right-3 size-8 rounded-lg bg-card/90 border border-border text-muted-foreground hover:text-destructive hover:bg-card flex items-center justify-center shadow-xs transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                )}
               </div>
 
               <div className="p-5 sm:p-6 flex flex-col justify-between flex-1 space-y-3">

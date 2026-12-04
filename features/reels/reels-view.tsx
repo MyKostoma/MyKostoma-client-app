@@ -1,6 +1,15 @@
 "use client";
 
-import { Clapperboard, Compass, Plus, Tag, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Clapperboard,
+  Compass,
+  Plus,
+  Tag,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/form-fields";
 import { DashboardTopBarSlot } from "@/providers/dashboard-top-bar-context";
@@ -62,6 +71,79 @@ export function ReelsView() {
   const activeFeedTab = viewMode === "following" ? "following" : "discover";
   const showMobileSearchInput =
     mobileSearchOpen || searchQuery.trim().length > 0;
+
+  const snapContainerRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const [activeReelIndex, setActiveReelIndex] = useState(0);
+
+  useEffect(() => {
+    setActiveReelIndex(0);
+    if (snapContainerRef.current) {
+      snapContainerRef.current.scrollTo({ top: 0 });
+    }
+  }, [activeFeedTab, activeHashtag, searchQuery]);
+
+  useEffect(() => {
+    const root = snapContainerRef.current;
+    if (!root || filteredFeedReels.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const idxAttr = entry.target.getAttribute("data-reel-index");
+            if (idxAttr !== null) {
+              const idx = Number(idxAttr);
+              if (!Number.isNaN(idx)) {
+                setActiveReelIndex(idx);
+              }
+            }
+          }
+        }
+      },
+      { root, threshold: 0.6 }
+    );
+
+    itemRefs.current.forEach((el) => {
+      if (el) observer.observe(el);
+    });
+
+    return () => observer.disconnect();
+  }, [filteredFeedReels]);
+
+  const scrollToReelIndex = (nextIndex: number) => {
+    const clamped = Math.max(
+      0,
+      Math.min(filteredFeedReels.length - 1, nextIndex)
+    );
+    const target = itemRefs.current[clamped];
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      setActiveReelIndex(clamped);
+    }
+  };
+
+  useEffect(() => {
+    if (isCreatorStudio || filteredFeedReels.length === 0) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA")
+      ) {
+        return;
+      }
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        scrollToReelIndex(activeReelIndex + 1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        scrollToReelIndex(activeReelIndex - 1);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  });
 
   return (
     <>
@@ -206,15 +288,15 @@ export function ReelsView() {
           </div>
         ) : (
           /* Audience Feed View (Consumer Default + Pro Feed Mode) */
-          <div className="space-y-4 sm:space-y-6">
+          <div className="relative h-[calc(100dvh-4rem-2rem)] sm:h-[calc(100dvh-4rem-3rem)] lg:h-[calc(100dvh-4rem-4rem)] overflow-hidden">
             <ReelsFeedTabs
               activeTab={activeFeedTab}
               onTabChange={(tab) => handleModeChange(tab)}
             />
 
             {activeHashtag && (
-              <div className="flex items-center justify-center">
-                <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-border bg-card text-xs font-semibold text-foreground shadow-2xs">
+              <div className="absolute top-11 inset-x-0 z-30 flex items-center justify-center pointer-events-none">
+                <span className="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-1 rounded-full border border-border bg-card/90 text-xs font-semibold text-foreground shadow-2xs">
                   <Tag className="size-3.5 text-primary" />
                   <span>Filtering by {activeHashtag}</span>
                   <button
@@ -230,77 +312,122 @@ export function ReelsView() {
             )}
 
             {filteredFeedReels.length === 0 ? (
-              <div className="max-w-md mx-auto rounded-2xl border border-border bg-card p-10 text-center space-y-4 shadow-2xs">
-                <div className="mx-auto size-12 rounded-full bg-secondary flex items-center justify-center text-muted-foreground">
-                  <Compass className="size-5" />
-                </div>
+              <div className="h-full flex items-center justify-center pt-10">
+                <div className="max-w-md w-full mx-auto rounded-2xl border border-border bg-card p-10 text-center space-y-4 shadow-2xs">
+                  <div className="mx-auto size-12 rounded-full bg-secondary flex items-center justify-center text-muted-foreground">
+                    <Compass className="size-5" />
+                  </div>
 
-                <div className="space-y-1.5">
-                  <h3 className="text-base font-extrabold text-foreground">
-                    {activeFeedTab === "following" &&
-                    !searchQuery.trim() &&
-                    !activeHashtag
-                      ? "No followed creators yet"
-                      : "No matching reels found"}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                    {activeFeedTab === "following" &&
-                    !searchQuery.trim() &&
-                    !activeHashtag
-                      ? "Follow professionals in Discover to see their latest project showcases and tips here."
-                      : "Try clearing your search query or hashtag filter to explore more reels."}
-                  </p>
-                </div>
+                  <div className="space-y-1.5">
+                    <h3 className="text-base font-extrabold text-foreground">
+                      {activeFeedTab === "following" &&
+                      !searchQuery.trim() &&
+                      !activeHashtag
+                        ? "No followed creators yet"
+                        : "No matching reels found"}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                      {activeFeedTab === "following" &&
+                      !searchQuery.trim() &&
+                      !activeHashtag
+                        ? "Follow professionals in Discover to see their latest project showcases and tips here."
+                        : "Try clearing your search query or hashtag filter to explore more reels."}
+                    </p>
+                  </div>
 
-                {activeFeedTab === "following" &&
-                !searchQuery.trim() &&
-                !activeHashtag ? (
-                  <Button
-                    type="button"
-                    variant="default"
-                    size="sm"
-                    onClick={() => handleModeChange("discover")}
-                    className="h-9 px-5 rounded-xl text-xs font-bold shadow-xs"
-                  >
-                    Explore Discover
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleClearFeedFilters}
-                    className="h-9 px-5 rounded-xl text-xs font-semibold"
-                  >
-                    Clear Filters
-                  </Button>
-                )}
+                  {activeFeedTab === "following" &&
+                  !searchQuery.trim() &&
+                  !activeHashtag ? (
+                    <Button
+                      type="button"
+                      variant="default"
+                      size="sm"
+                      onClick={() => handleModeChange("discover")}
+                      className="h-9 px-5 rounded-xl text-xs font-bold shadow-xs"
+                    >
+                      Explore Discover
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleClearFeedFilters}
+                      className="h-9 px-5 rounded-xl text-xs font-semibold"
+                    >
+                      Clear Filters
+                    </Button>
+                  )}
+                </div>
               </div>
             ) : (
-              <div className="flex flex-col items-center gap-6 sm:gap-10">
-                {filteredFeedReels.map((reel) => (
-                  <ReelFeedCard
-                    key={reel.id}
-                    reel={reel}
-                    isLiked={likedReelIds.includes(reel.id)}
-                    isFollowing={combinedFollowedIds.includes(
-                      reel.creatorId.toLowerCase()
-                    )}
-                    isPlaying={playingReelId === reel.id}
-                    isMuted={isMuted}
-                    isReported={reportedReelIds.includes(reel.id)}
-                    onTogglePlay={handleTogglePlay}
-                    onToggleMute={() => setIsMuted((prev) => !prev)}
-                    onToggleLike={handleToggleLike}
-                    onToggleFollow={handleToggleFollow}
-                    onShare={handleShareReel}
-                    onOpenCreator={handleOpenCreator}
-                    onHashtagClick={handleHashtagClick}
-                    onRequestReport={setReportTarget}
-                    onViewFullProfile={handleOpenFullProfile}
-                  />
-                ))}
-              </div>
+              <>
+                <div
+                  ref={snapContainerRef}
+                  className="h-full overflow-y-auto snap-y snap-mandatory no-scrollbar scroll-smooth"
+                >
+                  {filteredFeedReels.map((reel, idx) => (
+                    <div
+                      key={reel.id}
+                      ref={(el) => {
+                        itemRefs.current[idx] = el;
+                      }}
+                      data-reel-index={idx}
+                      className="h-full snap-start snap-always flex items-center justify-center pt-10 pb-2 px-1"
+                    >
+                      <ReelFeedCard
+                        reel={reel}
+                        isLiked={likedReelIds.includes(reel.id)}
+                        isFollowing={combinedFollowedIds.includes(
+                          reel.creatorId.toLowerCase()
+                        )}
+                        isOwnReel={
+                          isProfessional &&
+                          reel.creatorId.toLowerCase() === "alex-rivera"
+                        }
+                        isPlaying={playingReelId === reel.id}
+                        isMuted={isMuted}
+                        isReported={reportedReelIds.includes(reel.id)}
+                        onTogglePlay={handleTogglePlay}
+                        onToggleMute={() => setIsMuted((prev) => !prev)}
+                        onToggleLike={handleToggleLike}
+                        onToggleFollow={handleToggleFollow}
+                        onShare={handleShareReel}
+                        onOpenCreator={handleOpenCreator}
+                        onHashtagClick={handleHashtagClick}
+                        onRequestReport={setReportTarget}
+                        onViewFullProfile={handleOpenFullProfile}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {filteredFeedReels.length > 1 && (
+                  <div className="hidden lg:flex flex-col items-center gap-2 fixed right-8 top-1/2 -translate-y-1/2 z-30">
+                    <button
+                      type="button"
+                      onClick={() => scrollToReelIndex(activeReelIndex - 1)}
+                      disabled={activeReelIndex === 0}
+                      aria-label="Previous reel"
+                      className="size-10 rounded-full border border-border bg-card text-foreground hover:bg-secondary disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+                    >
+                      <ChevronUp className="size-4.5" />
+                    </button>
+                    <span className="text-[10px] font-bold text-muted-foreground tabular-nums">
+                      {activeReelIndex + 1}/{filteredFeedReels.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => scrollToReelIndex(activeReelIndex + 1)}
+                      disabled={activeReelIndex >= filteredFeedReels.length - 1}
+                      aria-label="Next reel"
+                      className="size-10 rounded-full border border-border bg-card text-foreground hover:bg-secondary disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+                    >
+                      <ChevronDown className="size-4.5" />
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
@@ -320,6 +447,7 @@ export function ReelsView() {
         activeIndex={0}
         likedReelIds={likedReelIds}
         followedCreatorIds={combinedFollowedIds}
+        ownCreatorIds={isProfessional ? ["alex-rivera"] : []}
         onClose={() => setPreviewManagedReel(null)}
         onChangeIndex={() => {}}
         onToggleLike={handleToggleLike}

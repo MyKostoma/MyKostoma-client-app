@@ -27,6 +27,7 @@ export function ReelUploadForm({
   caption,
   hashtags,
   visibility,
+  scheduledAt = "",
   coverOptions,
   selectedCoverUrl,
   titleError,
@@ -38,6 +39,8 @@ export function ReelUploadForm({
   onCaptionChange,
   onHashtagsChange,
   onVisibilityChange,
+  onScheduledAtChange,
+  onDurationDetected,
   onSelectCover,
   onCustomCoverSelect,
   onCancel,
@@ -128,6 +131,12 @@ export function ReelUploadForm({
                       muted
                       playsInline
                       controls
+                      onLoadedMetadata={(e) => {
+                        const sec = Math.round(e.currentTarget.duration);
+                        if (Number.isFinite(sec) && sec > 0) {
+                          onDurationDetected?.(sec);
+                        }
+                      }}
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -265,6 +274,21 @@ export function ReelUploadForm({
               />
             </FormField>
           </div>
+
+          {visibility === "scheduled" && onScheduledAtChange && (
+            <FormField
+              id="upload-reel-schedule"
+              label="PUBLISH DATE & TIME"
+              required
+            >
+              <Input
+                id="upload-reel-schedule"
+                type="datetime-local"
+                value={scheduledAt}
+                onChange={(e) => onScheduledAtChange(e.target.value)}
+              />
+            </FormField>
+          )}
 
           {/* Cover Image Picker */}
           <div className="space-y-2">

@@ -26,11 +26,21 @@ export interface QuotationRevisionEntry {
   breakdown?: QuotationBreakdownItem[];
 }
 
+export interface QuotationFiltersState {
+  sortBy: "newest" | "price-asc" | "price-desc" | "rating-desc";
+  minPrice: string;
+  maxPrice: string;
+  verifiedOnly: boolean;
+  minRating: number;
+  requestTitle: string;
+}
+
 export interface QuotationItem {
   id: string;
   code: string;
   status: QuotationStatus;
   versionBadge?: string;
+  providerId: string;
   providerName: string;
   providerContactName?: string;
   providerRole: string;
@@ -54,6 +64,8 @@ export interface QuotationItem {
   receivedAt: string;
   updatedAgo?: string;
   rejectedAt?: string;
+  rejectionReason?: string;
+  revisionRequestedNote?: string;
   orderCode?: string;
   message: string;
   proposalSummary: string;
@@ -109,6 +121,7 @@ export interface ProfessionalQuotationItem {
   title: string;
   description: string;
   status: ProfessionalQuotationStatus;
+  cancelledByPro?: boolean;
   dateSubmitted: string;
   createdAtLabel: string;
   validUntilLabel: string;
@@ -131,6 +144,7 @@ export interface ProfessionalQuotationItem {
   professionalNote: string;
   consumerFeedback?: string;
   orderCode?: string;
+  requestId?: string;
   hiredDateLabel?: string;
   referenceCode?: string;
   rejectedDateLabel?: string;

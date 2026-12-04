@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Bell, Check, Mail, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -34,7 +35,12 @@ export function RequestSubmittedSuccess({
           <img
             src="/mykostoma_full_logo.png"
             alt="MyKostoma"
-            className="h-7 sm:h-8 w-auto object-contain select-none"
+            className="h-7 sm:h-8 w-auto object-contain dark:hidden select-none"
+          />
+          <img
+            src="/mykostoma_full_logo_white.png"
+            alt="MyKostoma"
+            className="h-7 sm:h-8 w-auto object-contain hidden dark:block select-none"
           />
         </div>
 
@@ -122,16 +128,17 @@ export function RequestSubmittedSuccess({
 
         {/* Footer Links */}
         <div className="mt-6 flex items-center justify-center gap-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/70">
-          <a href="#docs" className="hover:text-foreground transition-colors">
-            DOCUMENTATION
-          </a>
+          <Link href="/home#how-it-works" className="hover:text-foreground transition-colors">
+            HOW IT WORKS
+          </Link>
           <span aria-hidden="true">•</span>
-          <a
-            href="#support"
-            className="hover:text-foreground transition-colors"
+          <button
+            type="button"
+            onClick={onInboxClick}
+            className="hover:text-foreground transition-colors cursor-pointer uppercase"
           >
             SUPPORT
-          </a>
+          </button>
         </div>
       </div>
     </div>

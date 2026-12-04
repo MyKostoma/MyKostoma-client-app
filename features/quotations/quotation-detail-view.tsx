@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   Archive,
   Ban,
@@ -24,6 +25,7 @@ import {
   AcceptQuotationModal,
   RejectQuotationModal,
 } from "@/components/modals/quotation-modals";
+import { ReceiptModal } from "@/components/modals/receipt-modal";
 import { DashboardTopBarSlot } from "@/providers/dashboard-top-bar-context";
 import { QuotationDetailTopBar } from "@/components/layouts/top-bars/quotations/quotation-detail-top-bar";
 import { ProfessionalQuotationDetailTopBar } from "@/components/layouts/top-bars/quotations/professional-quotations-top-bar";
@@ -46,6 +48,8 @@ function ConsumerQuotationDetailView({
     quotation,
     isUpdated,
     canManage,
+    selectedRevision,
+    receiptData,
     acceptModalOpen,
     setAcceptModalOpen,
     rejectModalOpen,
@@ -58,10 +62,12 @@ function ConsumerQuotationDetailView({
     handleRestoreQuote,
     handleGoToOrder,
     handleViewReceipt,
+    handleCloseReceipt,
     handleMessageArtisan,
     handleViewOriginalRequest,
     handleViewProfile,
     handleSelectRevision,
+    handleClearSelectedRevision,
   } = useQuotationDetailService(quotationId);
 
   return (
@@ -134,6 +140,8 @@ function ConsumerQuotationDetailView({
         ) : (
           <QuotationDetailWorkspace
             quotation={quotation}
+            selectedRevision={selectedRevision}
+            onClearSelectedRevision={handleClearSelectedRevision}
             onViewOriginalRequest={handleViewOriginalRequest}
             onRejectQuote={() => setRejectModalOpen(true)}
             onViewProfile={handleViewProfile}
@@ -141,6 +149,12 @@ function ConsumerQuotationDetailView({
           />
         )}
       </div>
+
+      <ReceiptModal
+        isOpen={Boolean(receiptData)}
+        receipt={receiptData}
+        onClose={handleCloseReceipt}
+      />
 
       <AcceptQuotationModal
         isOpen={acceptModalOpen}
@@ -167,9 +181,13 @@ export function ProfessionalQuotationDetailView({
   quotationId = "QT-1024",
 }: QuotationDetailViewProps) {
   const {
+    isArchivedOrMissing,
     quotation,
     overviewKpis,
     historicalKpis,
+    receiptData,
+    isReceiptOpen,
+    setIsReceiptOpen,
     handleBackToQuotations,
     handleViewHistory,
     handleUpdateQuote,
@@ -183,7 +201,11 @@ export function ProfessionalQuotationDetailView({
     handleContactSupport,
   } = useProfessionalQuotationDetailService(quotationId);
 
-  const orderCode = quotation.orderCode || "ORD-5521";
+  const [confirmAction, setConfirmAction] = useState<
+    "cancel" | "archive" | null
+  >(null);
+
+  const orderCode = quotation.orderCode || "ORD-2026-001";
 
   return (
     <>
@@ -193,159 +215,237 @@ export function ProfessionalQuotationDetailView({
           orderCode={orderCode}
           onBackToQuotations={handleBackToQuotations}
           onViewHistory={handleViewHistory}
-          onCancelQuote={handleCancelQuote}
+          onCancelQuote={() => setConfirmAction("cancel")}
           onUpdateQuote={handleUpdateQuote}
           onMessageConsumer={handleOpenChat}
           onGoToOrder={handleGoToOrder}
-          onArchiveQuote={handleArchiveQuote}
+          onArchiveQuote={() => setConfirmAction("archive")}
           onViewOtherRequests={handleViewOtherRequests}
           onDownloadReceipt={handleDownloadReceipt}
           onViewReview={handleViewReview}
         />
       </DashboardTopBarSlot>
 
-      <div className="space-y-6">
-        <div className="flex sm:hidden flex-wrap items-center justify-end gap-2 shrink-0 ml-auto">
-          {quotation.status === "pending" && (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleViewHistory}
-                leadingIcon={<History className="size-3.5" />}
-                className="h-9 px-3 rounded-lg text-xs font-semibold"
-              >
-                View History
-              </Button>
+      {isArchivedOrMissing ? (
+        <div className="max-w-xl mx-auto rounded-2xl border border-border bg-card p-8 text-center space-y-4">
+          <h1 className="text-lg font-extrabold text-foreground">
+            Quotation Archived or Unavailable
+          </h1>
+          <p className="text-xs sm:text-sm text-muted-foreground">
+            This quotation has been archived or could not be found in your workspace.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleBackToQuotations}
+            className="rounded-xl text-xs font-semibold"
+          >
+            Back to Quotations
+          </Button>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 sm:hidden gap-2">
+            {quotation.status === "pending" && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleViewHistory}
+                  leadingIcon={<History className="size-3.5" />}
+                  className="h-9 px-3 rounded-lg text-xs font-semibold"
+                >
+                  View History
+                </Button>
 
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleCancelQuote}
-                leadingIcon={<Ban className="size-3.5 text-error" />}
-                className="h-9 px-3 rounded-lg text-xs font-semibold text-error border-border"
-              >
-                Cancel Quote
-              </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setConfirmAction("cancel")}
+                  leadingIcon={<Ban className="size-3.5 text-error" />}
+                  className="h-9 px-3 rounded-lg text-xs font-semibold text-error border-border"
+                >
+                  Cancel Quote
+                </Button>
 
-              <Button
-                type="button"
-                variant="default"
-                size="sm"
-                onClick={handleUpdateQuote}
-                leadingIcon={<SquarePen className="size-3.5" />}
-                className="h-9 px-3.5 rounded-lg text-xs font-semibold shadow-xs"
-              >
-                Update Quote
-              </Button>
-            </>
-          )}
+                <Button
+                  type="button"
+                  variant="default"
+                  size="sm"
+                  onClick={handleUpdateQuote}
+                  leadingIcon={<SquarePen className="size-3.5" />}
+                  className="col-span-2 h-9 px-3.5 rounded-lg text-xs font-semibold shadow-xs"
+                >
+                  Update Quote
+                </Button>
+              </>
+            )}
 
-          {quotation.status === "approved" && (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleOpenChat}
-                leadingIcon={<MessageSquare className="size-3.5" />}
-                className="h-9 px-3 rounded-lg text-xs font-semibold"
-              >
-                Message Consumer
-              </Button>
+            {quotation.status === "approved" && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleOpenChat}
+                  leadingIcon={<MessageSquare className="size-3.5" />}
+                  className="h-9 px-3 rounded-lg text-xs font-semibold"
+                >
+                  Message Client
+                </Button>
 
-              <Button
-                type="button"
-                variant="default"
-                size="sm"
-                onClick={handleGoToOrder}
-                trailingIcon={<ExternalLink className="size-3.5" />}
-                className="h-9 px-3.5 rounded-lg text-xs font-semibold shadow-xs"
-              >
-                Go to Order #{orderCode}
-              </Button>
-            </>
-          )}
+                <Button
+                  type="button"
+                  variant="default"
+                  size="sm"
+                  onClick={handleGoToOrder}
+                  trailingIcon={<ExternalLink className="size-3.5" />}
+                  className="h-9 px-3 rounded-lg text-xs font-semibold shadow-xs"
+                >
+                  Order #{orderCode}
+                </Button>
+              </>
+            )}
 
-          {quotation.status === "rejected" && (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleArchiveQuote}
-                leadingIcon={<Archive className="size-3.5" />}
-                className="h-9 px-3 rounded-lg text-xs font-semibold"
-              >
-                Archive Quote
-              </Button>
+            {quotation.status === "rejected" && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setConfirmAction("archive")}
+                  leadingIcon={<Archive className="size-3.5" />}
+                  className="h-9 px-3 rounded-lg text-xs font-semibold"
+                >
+                  Archive Quote
+                </Button>
 
-              <Button
-                type="button"
-                variant="default"
-                size="sm"
-                onClick={handleViewOtherRequests}
-                className="h-9 px-3.5 rounded-lg text-xs font-semibold shadow-xs"
-              >
-                View Other Requests
-              </Button>
-            </>
-          )}
+                <Button
+                  type="button"
+                  variant="default"
+                  size="sm"
+                  onClick={handleViewOtherRequests}
+                  className="h-9 px-3 rounded-lg text-xs font-semibold shadow-xs"
+                >
+                  Other Requests
+                </Button>
+              </>
+            )}
 
-          {quotation.status === "completed" && (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleDownloadReceipt}
-                leadingIcon={<Download className="size-3.5" />}
-                className="h-9 px-3 rounded-lg text-xs font-semibold"
-              >
-                Download Receipt
-              </Button>
+            {quotation.status === "completed" && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDownloadReceipt}
+                  leadingIcon={<Download className="size-3.5" />}
+                  className="h-9 px-3 rounded-lg text-xs font-semibold"
+                >
+                  Receipt
+                </Button>
 
-              <Button
-                type="button"
-                variant="default"
-                size="sm"
-                onClick={handleViewReview}
-                leadingIcon={<Star className="size-3.5 fill-current" />}
-                className="h-9 px-3.5 rounded-lg text-xs font-semibold shadow-xs"
-              >
-                View Review
-              </Button>
-            </>
+                <Button
+                  type="button"
+                  variant="default"
+                  size="sm"
+                  onClick={handleViewReview}
+                  leadingIcon={<Star className="size-3.5 fill-current" />}
+                  className="h-9 px-3 rounded-lg text-xs font-semibold shadow-xs"
+                >
+                  View Review
+                </Button>
+              </>
+            )}
+          </div>
+
+          {quotation.status === "approved" ? (
+            <ProQuotationDetailHired
+              quotation={quotation}
+              onGoToOrder={handleGoToOrder}
+            />
+          ) : quotation.status === "rejected" ? (
+            <ProQuotationDetailRejected
+              quotation={quotation}
+              onSendMessage={handleOpenChat}
+            />
+          ) : quotation.status === "completed" ? (
+            <ProQuotationDetailCompleted
+              quotation={quotation}
+              historicalKpis={historicalKpis}
+              onGoToOrder={handleGoToOrder}
+              onContactSupport={handleContactSupport}
+            />
+          ) : (
+            <ProQuotationDetailPending
+              quotation={quotation}
+              kpis={overviewKpis}
+              onOpenChat={handleOpenChat}
+            />
           )}
         </div>
+      )}
 
-        {quotation.status === "approved" ? (
-          <ProQuotationDetailHired
-            quotation={quotation}
-            onGoToOrder={handleGoToOrder}
-          />
-        ) : quotation.status === "rejected" ? (
-          <ProQuotationDetailRejected
-            quotation={quotation}
-            onSendMessage={handleOpenChat}
-          />
-        ) : quotation.status === "completed" ? (
-          <ProQuotationDetailCompleted
-            quotation={quotation}
-            historicalKpis={historicalKpis}
-            onGoToOrder={handleGoToOrder}
-            onContactSupport={handleContactSupport}
-          />
-        ) : (
-          <ProQuotationDetailPending
-            quotation={quotation}
-            kpis={overviewKpis}
-            onOpenChat={handleOpenChat}
-          />
-        )}
-      </div>
+      <ReceiptModal
+        isOpen={isReceiptOpen}
+        onClose={() => setIsReceiptOpen(false)}
+        receipt={receiptData}
+      />
+
+      {confirmAction && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+          onClick={() => setConfirmAction(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-base sm:text-lg font-bold text-foreground">
+              {confirmAction === "cancel"
+                ? `Cancel Quotation #${quotation.code}?`
+                : `Archive Quotation #${quotation.code}?`}
+            </h2>
+            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+              {confirmAction === "cancel"
+                ? "The client will no longer be able to accept this estimate. You can browse new requests anytime."
+                : "Archiving removes this quotation from your active quotations table."}
+            </p>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setConfirmAction(null)}
+                className="h-9 px-4 rounded-lg text-xs font-semibold"
+              >
+                Keep Quotation
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={() => {
+                  const action = confirmAction;
+                  setConfirmAction(null);
+                  if (action === "cancel") {
+                    void handleCancelQuote();
+                  } else {
+                    void handleArchiveQuote();
+                  }
+                }}
+                className="h-9 px-4 rounded-lg text-xs font-bold"
+              >
+                {confirmAction === "cancel" ? "Confirm Cancel" : "Confirm Archive"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -355,13 +455,22 @@ export function QuotationDetailView({
 }: QuotationDetailViewProps) {
   const userRole = useAppSelector(selectUserRole);
   const activePerspective = useAppSelector(selectActivePerspective);
+  const storeProQuotations = useAppSelector(
+    (state) => state.quotations.proItems
+  );
   const effectiveRole = userRole || activePerspective || "consumer";
 
-  const isProQuoteId = DEFAULT_PROFESSIONAL_QUOTATIONS.some(
-    (q) =>
-      q.id.toLowerCase() === quotationId.toLowerCase() ||
-      q.code.toLowerCase() === quotationId.toLowerCase()
-  );
+  const isProQuoteId =
+    storeProQuotations.some(
+      (q) =>
+        q.id.toLowerCase() === quotationId.toLowerCase() ||
+        q.code.toLowerCase() === quotationId.toLowerCase()
+    ) ||
+    DEFAULT_PROFESSIONAL_QUOTATIONS.some(
+      (q) =>
+        q.id.toLowerCase() === quotationId.toLowerCase() ||
+        q.code.toLowerCase() === quotationId.toLowerCase()
+    );
 
   if (effectiveRole === "professional" || isProQuoteId) {
     return <ProfessionalQuotationDetailView quotationId={quotationId} />;

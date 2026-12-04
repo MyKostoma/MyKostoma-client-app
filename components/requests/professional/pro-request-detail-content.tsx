@@ -11,6 +11,7 @@ import {
   Paperclip,
   Shield,
   Star,
+  XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FallbackImage } from "@/components/ui/fallback-image";
@@ -37,14 +38,37 @@ export function ProRequestDetailContent({
 
   return (
     <div className="max-w-5xl mx-auto space-y-5">
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-      >
-        <ArrowLeft className="size-3.5" />
-        <span>Back to Requests</span>
-      </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="size-3.5" />
+          <span>Back to Requests</span>
+        </button>
+
+        <div className="flex lg:hidden items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onToggleSave}
+            className="h-9 px-3 rounded-lg text-xs font-semibold"
+          >
+            {isSaved ? "Saved" : "Save"}
+          </Button>
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            onClick={onSubmitQuote}
+            className="h-9 px-4 rounded-lg text-xs font-semibold shadow-xs"
+          >
+            Submit Quote
+          </Button>
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-2xs space-y-7">
@@ -226,12 +250,20 @@ export function ProRequestDetailContent({
                   <span className="text-muted-foreground">
                     Verified identity
                   </span>
-                  <CheckCircle2 className="size-4 text-success fill-success/15" />
+                  {request.client.verifiedIdentity ? (
+                    <CheckCircle2 className="size-4 text-success fill-success/15" />
+                  ) : (
+                    <XCircle className="size-4 text-muted-foreground" />
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Payment method</span>
-                  <CheckCircle2 className="size-4 text-success fill-success/15" />
+                  {request.client.paymentMethodVerified ? (
+                    <CheckCircle2 className="size-4 text-success fill-success/15" />
+                  ) : (
+                    <XCircle className="size-4 text-muted-foreground" />
+                  )}
                 </div>
               </div>
             </div>

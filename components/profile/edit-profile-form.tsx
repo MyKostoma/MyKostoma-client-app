@@ -23,6 +23,12 @@ export function EditProfileForm({
   skills,
   skillInput,
   avatarUrl,
+  teamStrength,
+  websiteUrl,
+  instagramUrl,
+  linkedinUrl,
+  facebookUrl,
+  pendingContactUpdateSummary,
   isSaving = false,
   onFullNameChange,
   onCategoryChange,
@@ -30,6 +36,11 @@ export function EditProfileForm({
   onToggleMapPicker,
   onSelectPresetLocation,
   onBioChange,
+  onTeamStrengthChange,
+  onWebsiteUrlChange,
+  onInstagramUrlChange,
+  onLinkedinUrlChange,
+  onFacebookUrlChange,
   onSkillInputChange,
   onAddSkill,
   onRemoveSkill,
@@ -257,6 +268,71 @@ export function EditProfileForm({
             {bio.length} / 500 characters
           </p>
         </div>
+
+        {isCompany && (
+          <div className="space-y-4 pt-2 border-t border-border/70">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              COMPANY OPERATIONS &amp; LINKS
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FormField id="edit-company-team" label="TEAM STRENGTH">
+                <Input
+                  id="edit-company-team"
+                  value={teamStrength ?? ""}
+                  onChange={(e) => onTeamStrengthChange?.(e.target.value)}
+                  placeholder="e.g. 15+ Professionals"
+                  disabled={isSaving}
+                  className="h-11 rounded-xl bg-card"
+                />
+              </FormField>
+
+              <FormField id="edit-company-website" label="WEBSITE URL">
+                <Input
+                  id="edit-company-website"
+                  value={websiteUrl ?? ""}
+                  onChange={(e) => onWebsiteUrlChange?.(e.target.value)}
+                  placeholder="https://yourstudio.com"
+                  disabled={isSaving}
+                  className="h-11 rounded-xl bg-card"
+                />
+              </FormField>
+
+              <FormField id="edit-company-instagram" label="INSTAGRAM URL">
+                <Input
+                  id="edit-company-instagram"
+                  value={instagramUrl ?? ""}
+                  onChange={(e) => onInstagramUrlChange?.(e.target.value)}
+                  placeholder="https://instagram.com/..."
+                  disabled={isSaving}
+                  className="h-11 rounded-xl bg-card"
+                />
+              </FormField>
+
+              <FormField id="edit-company-linkedin" label="LINKEDIN URL">
+                <Input
+                  id="edit-company-linkedin"
+                  value={linkedinUrl ?? ""}
+                  onChange={(e) => onLinkedinUrlChange?.(e.target.value)}
+                  placeholder="https://linkedin.com/company/..."
+                  disabled={isSaving}
+                  className="h-11 rounded-xl bg-card"
+                />
+              </FormField>
+
+              <FormField id="edit-company-facebook" label="FACEBOOK URL">
+                <Input
+                  id="edit-company-facebook"
+                  value={facebookUrl ?? ""}
+                  onChange={(e) => onFacebookUrlChange?.(e.target.value)}
+                  placeholder="https://facebook.com/..."
+                  disabled={isSaving}
+                  className="h-11 rounded-xl bg-card"
+                />
+              </FormField>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Skills & Specializations Card */}
@@ -346,13 +422,21 @@ export function EditProfileForm({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={onRequestContactUpdate}
-            className="text-[11px] font-bold uppercase tracking-wider text-foreground underline underline-offset-4 hover:text-primary transition-colors cursor-pointer"
-          >
-            REQUEST INFORMATION UPDATE
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={onRequestContactUpdate}
+              className="text-[11px] font-bold uppercase tracking-wider text-foreground underline underline-offset-4 hover:text-primary transition-colors cursor-pointer"
+            >
+              REQUEST INFORMATION UPDATE
+            </button>
+
+            {pendingContactUpdateSummary && (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-warning-bg text-warning border border-warning/25 text-[10px] font-bold uppercase tracking-wider">
+                Pending Review ({pendingContactUpdateSummary})
+              </span>
+            )}
+          </div>
         </div>
       </div>
 

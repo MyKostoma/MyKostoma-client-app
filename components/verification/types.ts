@@ -108,6 +108,7 @@ export interface VerificationStatusResultCardProps {
   onGoToDashboard: () => void;
   onBackToOverview: () => void;
   onStartVerification: () => void;
+  onSimulateApproval?: () => void;
 }
 
 export interface CompanyRequirementItem {
@@ -173,4 +174,5 @@ export interface CompanyVerificationStatusCardProps {
   onShareVerifiedStatus: () => void;
   onBackToOverview: () => void;
   onStartVerification: () => void;
+  onSimulateApproval?: () => void;
 }

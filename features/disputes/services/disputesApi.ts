@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectCurrentUser, selectUserRole } from "@/store/slices/authSlice";
 import { selectActivePerspective } from "@/store/slices/uiSlice";
+import { openOrCreateConversationLocal } from "@/store/slices/messagesSlice";
 import {
   selectAllOrders,
   selectAllProOrders,
@@ -49,12 +50,12 @@ import type {
   DisputeTabKey,
 } from "@/components/disputes/types";
 import {
-  DEFAULT_DISPUTE_KPIS,
   FALLBACK_DISPUTABLE_ORDERS,
   getDefaultDisputeById,
 } from "@/features/disputes/data";
 import {
   buildDisputesCsv,
+  computeDisputeKpis,
   filterDisputeCases,
   formatNairaAmount,
   parseNairaAmount,
@@ -117,15 +118,20 @@ export function useDisputesDashboardService() {
     undefined
   );
 
-  // Honor ?raise=true&order=... when redirected from Orders or Settings
+  // Honor ?raise=true&order=... / ?ref=... / ?search=... when redirected from Orders or Wallet
   useEffect(() => {
     const shouldRaise = searchParams.get("raise");
-    const orderParam = searchParams.get("order") || undefined;
+    const orderParam =
+      searchParams.get("order") || searchParams.get("ref") || undefined;
+    const searchParam = searchParams.get("search");
+    if (searchParam) {
+      dispatch(setDisputesSearchQuery(searchParam));
+    }
     if (shouldRaise === "true" || shouldRaise === "1") {
       setDefaultOrderId(orderParam);
       setRaiseModalOpen(true);
     }
-  }, [searchParams]);
+  }, [dispatch, searchParams]);
 
   const orderOptions = useMemo<DisputableOrderOption[]>(() => {
     if (isProfessional) {
@@ -204,6 +210,11 @@ export function useDisputesDashboardService() {
       includeArchived
   );
 
+  const kpiSummary = useMemo(
+    () => computeDisputeKpis(allDisputes),
+    [allDisputes]
+  );
+
   const handleTabChange = useCallback(
     (tab: DisputeTabKey) => {
       dispatch(setDisputesActiveTab(tab));
@@ -252,12 +263,12 @@ export function useDisputesDashboardService() {
 
   const handleArchiveDispute = useCallback(
     async (disputeId: string) => {
+      dispatch(archiveDisputeCaseLocal(disputeId));
       try {
         await archiveDisputeMutation({ id: disputeId }).unwrap();
       } catch {
-        // Fallback persists locally
+        // Optimistic local state already updated
       }
-      dispatch(archiveDisputeCaseLocal(disputeId));
       toast.success("Dispute moved to archive.");
     },
     [archiveDisputeMutation, dispatch]
@@ -380,7 +391,7 @@ export function useDisputesDashboardService() {
     currentPage: safePage,
     totalPages,
     pageSize: DISPUTES_PAGE_SIZE,
-    kpiSummary: DEFAULT_DISPUTE_KPIS,
+    kpiSummary,
     orderOptions,
     defaultOrderId,
     raiseModalOpen,
@@ -400,7 +411,19 @@ export function useDisputesDashboardService() {
     handleExportCsv,
     handleViewDisputeDetail: (id: string) => router.push(`/disputes/${id}`),
     handleOpenHelpCenter: () => setGuidelinesModalOpen(true),
-    handleContactSupport: () => router.push("/messages"),
+    handleContactSupport: () => {
+      dispatch(
+        openOrCreateConversationLocal({
+          participantId: "SUPPORT-MYKOSTOMA",
+          participantHandle: "@mykostoma_support",
+          participantName: "MyKostoma Support",
+          participantRole: "Support",
+          participantVerified: true,
+          contextTag: "Dispute Resolution Center",
+        })
+      );
+      router.push("/messages");
+    },
   };
 }
 
@@ -568,7 +591,21 @@ export function useDisputeDetailService(disputeId: string) {
     handleSubmitEvidence,
     handleSendAdminMessage,
     handleFinalizeDecision,
-    handleOpenMessagesHub: () => router.push("/messages"),
+    handleOpenMessagesHub: () => {
+      dispatch(
+        openOrCreateConversationLocal({
+          participantId: "SUPPORT-MYKOSTOMA",
+          participantHandle: "@mykostoma_support",
+          participantName: "MyKostoma Support",
+          participantRole: "Support",
+          participantVerified: true,
+          contextTag: dispute
+            ? `Dispute ${dispute.code}`
+            : "Dispute Mediation",
+        })
+      );
+      router.push("/messages");
+    },
     handleBackToDisputes: () => router.push("/disputes"),
   };
 }

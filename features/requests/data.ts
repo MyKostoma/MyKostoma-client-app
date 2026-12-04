@@ -19,30 +19,53 @@ export const DEFAULT_CONSUMER_REQUESTS: ConsumerRequestItem[] = [
     location: "Lekki Phase 1, Lagos",
     addressFull: "12 Maplewood Avenue, Ikeja, Lagos",
     timeline: "Within 24 hours",
-    quotesCount: 5,
-    quotesBadgeLabel: "5 Quotes",
+    quotesCount: 4,
+    quotesBadgeLabel: "4 Quotes",
     status: "open",
     description:
       "The living room ceiling is currently leaking whenever it rains. I believe some shingles were displaced during the last storm. Looking for a professional to assess the damage, replace broken shingles, and ensure the roof is completely waterproof again. I also noticed some water stains on the plasterboard that might need cleaning or minor patching.",
-    photosCount: 2,
+    photosCount: 3,
+    photos: [
+      "https://images.unsplash.com/photo-1632759145351-1d592919f522?auto=format&fit=crop&w=900&q=80",
+      "https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=900&q=80",
+      "/images/black_youths_talking.jpg",
+    ],
     quotes: [
       {
-        id: "quote-tunde-repairs",
-        providerName: "Tunde Repairs & Maintenance",
-        rating: 4.8,
+        id: "QT-8821-A",
+        providerName: "Apex Interiors Nig. Ltd.",
+        rating: 4.9,
         reviewCount: 124,
-        amount: "₦135,000.00",
+        amount: "₦3,300,000.00",
         avatarUrl:
           "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80",
       },
       {
-        id: "quote-swifthome",
-        providerName: "SwiftHome Solutions",
-        rating: 4.9,
+        id: "QT-8821-B",
+        providerName: "Lekki Builders Hub",
+        rating: 4.7,
         reviewCount: 42,
-        amount: "₦160,000.00",
+        amount: "₦2,150,000.00",
         avatarUrl:
           "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80",
+      },
+      {
+        id: "QT-8821-D",
+        providerName: "Oga Interiors Studio",
+        rating: 4.9,
+        reviewCount: 84,
+        amount: "₦3,480,000.00",
+        avatarUrl:
+          "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=200&q=80",
+      },
+      {
+        id: "QT-8821-E",
+        providerName: "Adekunle & Sons Construction Ltd.",
+        rating: 4.8,
+        reviewCount: 142,
+        amount: "₦2,500,000.00",
+        avatarUrl:
+          "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=200&q=80",
       },
     ],
   },
@@ -66,6 +89,10 @@ export const DEFAULT_CONSUMER_REQUESTS: ConsumerRequestItem[] = [
     description:
       "Complete installation of smart perimeter cameras, video doorbell, and biometric smart locks for a 4-bedroom duplex.",
     photosCount: 2,
+    photos: [
+      "https://images.unsplash.com/photo-1558002038-1055907df827?auto=format&fit=crop&w=900&q=80",
+      "https://images.unsplash.com/photo-1585771724684-38269d6639fd?auto=format&fit=crop&w=900&q=80",
+    ],
     quotes: [
       {
         id: "quote-voltsmart",
@@ -98,6 +125,10 @@ export const DEFAULT_CONSUMER_REQUESTS: ConsumerRequestItem[] = [
     description:
       "Custom fabrication and installation of soft-close upper and lower kitchen cabinets with quartz countertop support.",
     photosCount: 2,
+    photos: [
+      "https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=900&q=80",
+      "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?auto=format&fit=crop&w=900&q=80",
+    ],
     quotes: [
       {
         id: "quote-marcus-thorne",
@@ -216,13 +247,16 @@ export const MARKETPLACE_LOFT_REQUEST: ConsumerRequestItem = {
 export const DEFAULT_EDIT_REQUEST_VALUES: RequestFormValues = {
   title: "Repair leaking roof in living room",
   category: "Plumbing & Roofing",
+  customCategory: "",
   description:
     "There is a persistent leak in the center of the living room ceiling whenever it rains heavily. The roof tiles appear shifted. Need an inspection and repair as soon as possible to avoid interior damage.",
   budgetMin: "25,000",
   budgetMax: "50,000",
   timeline: "Within 24 hours",
   location: "12 Maplewood Avenue, Ikeja, Lagos",
-  photos: ["roof-leak-1.jpg"],
+  photos: [
+    "https://images.unsplash.com/photo-1632759145351-1d592919f522?auto=format&fit=crop&w=900&q=80",
+  ],
 };
 
 // ============================================================================
@@ -308,9 +342,9 @@ export const DEFAULT_PROFESSIONAL_REQUESTS: ProfessionalRequestItem[] = [
       "Looking for an experienced UI/UX designer to overhaul our existing B2B marketplace. Requirements include user research, wireframing, and high-fidelity mockups for 20+ screens.",
       "You will collaborate with our frontend engineering team to build a scalable design system in Figma.",
     ],
-    budgetLabel: "₦3,500 - ₦5,000",
-    budgetRangeShort: "3.5k - 5k",
-    budgetTier: "low",
+    budgetLabel: "₦350,000 - ₦500,000",
+    budgetRangeShort: "350k - 500k",
+    budgetTier: "mid",
     location: "Remote",
     locationType: "remote",
     engagementType: "Contract",
@@ -350,10 +384,10 @@ export const DEFAULT_PROFESSIONAL_REQUESTS: ProfessionalRequestItem[] = [
       "Need a developer to assist in building a dashboard for real-time data visualization. Must be proficient in Tailwind CSS and PostgreSQL.",
       "The engagement covers API architecture, real-time websocket feeds, and responsive analytics widgets.",
     ],
-    budgetLabel: "₦60 - ₦90 / hr",
-    budgetRangeShort: "60 - 90 / hr",
-    budgetTier: "mid",
-    location: "New York, NY (Hybrid)",
+    budgetLabel: "₦400,000 - ₦650,000",
+    budgetRangeShort: "400k - 650k",
+    budgetTier: "high",
+    location: "Abuja, Nigeria (Hybrid)",
     locationType: "hybrid",
     engagementType: "Project-based",
     timeline: "Immediate start",
@@ -399,9 +433,9 @@ export const DEFAULT_PROFESSIONAL_REQUESTS: ProfessionalRequestItem[] = [
       "Seeking an SEO expert to conduct a full site audit and develop a 6-month content strategy to increase organic traffic. Experience with early-stage startups is a plus.",
       "Deliverables include technical SEO fixes, keyword clustering, and monthly KPI reporting.",
     ],
-    budgetLabel: "₦2,000 - ₦3,000",
-    budgetRangeShort: "2k - 3k",
-    budgetTier: "low",
+    budgetLabel: "₦180,000 - ₦300,000",
+    budgetRangeShort: "180k - 300k",
+    budgetTier: "mid",
     location: "Remote",
     locationType: "remote",
     engagementType: "Retainer",

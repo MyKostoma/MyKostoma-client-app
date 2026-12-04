@@ -7,6 +7,7 @@ import {
   Pause,
   Play,
   Plus,
+  Share2,
   ShoppingCart,
   SquarePen,
   Star,
@@ -23,6 +24,7 @@ export interface ProShopServiceManagementWorkspaceProps {
   onSelectImage: (idx: number) => void;
   onEditService: () => void;
   onTogglePublish: () => void;
+  onCopyShareLink?: () => void;
   onRequestDelete: () => void;
   onViewAnalytics: () => void;
 }
@@ -33,6 +35,7 @@ export function ProShopServiceManagementWorkspace({
   onSelectImage,
   onEditService,
   onTogglePublish,
+  onCopyShareLink,
   onRequestDelete,
   onViewAnalytics,
 }: ProShopServiceManagementWorkspaceProps) {
@@ -220,6 +223,18 @@ export function ProShopServiceManagementWorkspace({
             >
               {isPublished ? "Unpublish Service" : "Publish Service"}
             </Button>
+
+            {onCopyShareLink && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onCopyShareLink}
+                leadingIcon={<Share2 className="size-3.5" />}
+                className="w-full h-10 rounded-xl text-xs font-bold"
+              >
+                Copy Share Link
+              </Button>
+            )}
           </div>
 
           <div className="pt-3 border-t border-border/70">

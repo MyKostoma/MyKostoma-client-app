@@ -63,7 +63,7 @@ export function ProShopHeaderBanner({
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
         </div>
 
-        <div className="px-4 sm:px-6 -mt-12 sm:-mt-14 relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="px-4 sm:px-6 -mt-12 sm:-mt-6 md:-mt-2 lg:-mt-8 xl:-mt-6 relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="flex items-end gap-4 min-w-0">
             <div className="size-20 sm:size-24 rounded-2xl border-4 border-card bg-card shadow-md overflow-hidden shrink-0">
               <FallbackImage
@@ -76,7 +76,7 @@ export function ProShopHeaderBanner({
 
             <div className="pb-1 space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-foreground md:text-white drop-shadow-xs truncate">
+                <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-primary-foreground sm:text-inherit drop-shadow-xs truncate">
                   {profile.shopName}
                 </h1>
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-warning-bg text-warning text-[10px] font-bold uppercase tracking-wider shrink-0">

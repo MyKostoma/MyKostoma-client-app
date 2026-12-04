@@ -4,7 +4,6 @@ import { RequestForm } from "@/components/requests/request-form";
 import { DashboardTopBarSlot } from "@/providers/dashboard-top-bar-context";
 import { RequestFormTopBar } from "@/components/layouts/top-bars/requests/request-form-top-bar";
 import { Button } from "@/components/ui/button";
-import { DEFAULT_EDIT_REQUEST_VALUES } from "./data";
 import { useEditRequestService } from "./services/requestsApi";
 import type { EditRequestViewProps } from "./types";
 
@@ -12,7 +11,7 @@ export type { EditRequestViewProps } from "./types";
 
 export function EditRequestView({
   requestId = "REQ-2026-0842",
-  initialValues = DEFAULT_EDIT_REQUEST_VALUES,
+  initialValues,
 }: EditRequestViewProps) {
   const {
     formValues,

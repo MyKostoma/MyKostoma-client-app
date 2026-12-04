@@ -37,14 +37,20 @@ export function ProQuotationDetailRejected({
 
         <div className="space-y-1.5 min-w-0">
           <h2 className="text-xs sm:text-sm font-bold text-foreground">
-            This quotation was rejected by the consumer.
+            {quotation.cancelledByPro
+              ? "You cancelled this quotation."
+              : "This quotation was rejected by the consumer."}
           </h2>
           <p className="text-xs text-muted-foreground">
-            <span className="font-bold text-foreground">Rejection Reason:</span>{" "}
+            <span className="font-bold text-foreground">
+              {quotation.cancelledByPro ? "Status Reason:" : "Rejection Reason:"}
+            </span>{" "}
             {quotation.rejectionReason || "Price too high / Budget exceeded"}
           </p>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            <span className="font-bold text-foreground">Consumer Note:</span>{" "}
+            <span className="font-bold text-foreground">
+              {quotation.cancelledByPro ? "Cancellation Note:" : "Consumer Note:"}
+            </span>{" "}
             &ldquo;
             {quotation.consumerRejectionNote ||
               "Thank you for the quote, but we've found a professional whose rates better align with our current budget for this specific project."}

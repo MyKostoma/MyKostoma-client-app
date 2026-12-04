@@ -150,8 +150,12 @@ const reelsSlice = createSlice({
       const creator = state.creators.find(
         (item) => item.id.toLowerCase() === reel.creatorId.toLowerCase()
       );
-      if (creator && reel.status === "public") {
-        creator.reelsCount += 1;
+      if (creator) {
+        creator.reelsCount = state.myReels.filter(
+          (item) =>
+            item.creatorId.toLowerCase() === creator.id.toLowerCase() &&
+            item.status === "public"
+        ).length;
       }
     },
     updateManagedReelLocal: (
@@ -187,15 +191,40 @@ const reelsSlice = createSlice({
       } else if (feedIdx >= 0) {
         state.feedReels.splice(feedIdx, 1);
       }
+
+      const creator = state.creators.find(
+        (item) => item.id.toLowerCase() === managed.creatorId.toLowerCase()
+      );
+      if (creator) {
+        creator.reelsCount = state.myReels.filter(
+          (item) =>
+            item.creatorId.toLowerCase() === creator.id.toLowerCase() &&
+            item.status === "public"
+        ).length;
+      }
     },
     deleteManagedReelLocal: (
       state,
       action: PayloadAction<{ reelId: string }>
     ) => {
       const { reelId } = action.payload;
+      const existing = state.myReels.find((item) => item.id === reelId);
       state.myReels = state.myReels.filter((item) => item.id !== reelId);
       state.feedReels = state.feedReels.filter((item) => item.id !== reelId);
       state.likedReelIds = state.likedReelIds.filter((id) => id !== reelId);
+
+      if (existing) {
+        const creator = state.creators.find(
+          (item) => item.id.toLowerCase() === existing.creatorId.toLowerCase()
+        );
+        if (creator) {
+          creator.reelsCount = state.myReels.filter(
+            (item) =>
+              item.creatorId.toLowerCase() === creator.id.toLowerCase() &&
+              item.status === "public"
+          ).length;
+        }
+      }
     },
     reportReelLocal: (state, action: PayloadAction<{ reelId: string }>) => {
       if (!state.reportedReelIds.includes(action.payload.reelId)) {

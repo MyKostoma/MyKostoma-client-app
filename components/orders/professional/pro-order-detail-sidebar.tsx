@@ -7,6 +7,7 @@ import {
   Info,
   Lock,
   MapPin,
+  Receipt,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FallbackImage } from "@/components/ui/fallback-image";
@@ -18,9 +19,10 @@ export interface ProOrderDetailSidebarProps {
   showInitialRequirements?: boolean;
   onViewProfile: () => void;
   onViewEscrowDetails: () => void;
+  onViewReceipt?: () => void;
   onRaiseDispute: () => void;
   onOrderGuidelines: () => void;
-  onDownloadAttachment: (fileName: string) => void;
+  onDownloadAttachment: (fileName: string, dataUrl?: string) => void;
 }
 
 export function ProOrderDetailSidebar({
@@ -28,6 +30,7 @@ export function ProOrderDetailSidebar({
   showInitialRequirements = false,
   onViewProfile,
   onViewEscrowDetails,
+  onViewReceipt,
   onRaiseDispute,
   onOrderGuidelines,
   onDownloadAttachment,
@@ -126,7 +129,7 @@ export function ProOrderDetailSidebar({
               isPendingRelease
                 ? "bg-primary text-primary-foreground"
                 : isReleased
-                  ? "bg-success text-white"
+                  ? "bg-success text-success-foreground"
                   : "bg-foreground text-background"
             )}
           >
@@ -157,6 +160,19 @@ export function ProOrderDetailSidebar({
         </p>
 
         <div className="space-y-1.5">
+          {onViewReceipt && (
+            <button
+              type="button"
+              onClick={onViewReceipt}
+              className="w-full flex items-center gap-2.5 px-2 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-secondary/60 transition-colors cursor-pointer"
+            >
+              <span className="size-6 rounded-md bg-secondary flex items-center justify-center text-muted-foreground shrink-0">
+                <Receipt className="size-3.5" />
+              </span>
+              <span>View Order Receipt</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onRaiseDispute}
@@ -165,7 +181,11 @@ export function ProOrderDetailSidebar({
             <span className="size-6 rounded-md bg-error-bg flex items-center justify-center text-error shrink-0">
               <AlertTriangle className="size-3.5" />
             </span>
-            <span>Raise Dispute</span>
+            <span>
+              {order.status === "disputed"
+                ? "View Active Dispute"
+                : "Raise Dispute"}
+            </span>
           </button>
 
           <button
@@ -192,7 +212,7 @@ export function ProOrderDetailSidebar({
               <button
                 key={file.id}
                 type="button"
-                onClick={() => onDownloadAttachment(file.name)}
+                onClick={() => onDownloadAttachment(file.name, file.dataUrl)}
                 className="w-full flex items-center gap-2.5 text-left text-xs font-medium text-foreground hover:text-primary transition-colors cursor-pointer"
               >
                 {file.type === "pdf" ? (

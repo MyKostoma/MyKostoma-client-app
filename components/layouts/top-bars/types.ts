@@ -39,6 +39,8 @@ export interface OrdersListTopBarProps {
   searchQuery: string;
   onSearchChange: (value: string) => void;
   onToggleFilters?: () => void;
+  isFilterOpen?: boolean;
+  activeFiltersCount?: number;
   onMenuClick?: () => void;
   className?: string;
 }
@@ -92,6 +94,7 @@ export interface ReviewsTopBarProps {
   onSearchChange: (val: string) => void;
   filterOpen: boolean;
   activeFilterCount?: number;
+  showFilterButton?: boolean;
   onToggleFilters: () => void;
   onMenuClick?: () => void;
   className?: string;

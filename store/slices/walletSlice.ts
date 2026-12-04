@@ -10,6 +10,7 @@ import type {
   ProWalletSummary,
   ProWalletTransactionItem,
   ProWithdrawalSession,
+  SavedPaymentCard,
   WalletBalanceSummary,
   WalletFundingMethod,
   WalletFundingSession,
@@ -23,6 +24,7 @@ import {
   DEFAULT_PRO_WALLET_SUMMARY,
   DEFAULT_PRO_WALLET_TRANSACTIONS,
   DEFAULT_PRO_WITHDRAWAL_SESSION,
+  DEFAULT_SAVED_CARDS,
   DEFAULT_WALLET_FUNDING_SESSION,
   DEFAULT_WALLET_SUMMARY,
   DEFAULT_WALLET_TRANSACTIONS,
@@ -32,6 +34,7 @@ import {
 export interface WalletSliceState {
   summary: WalletBalanceSummary;
   transactions: WalletTransactionItem[];
+  savedCards: SavedPaymentCard[];
   activeFundingSession: WalletFundingSession;
   proSummary: ProWalletSummary;
   proTransactions: ProWalletTransactionItem[];
@@ -43,6 +46,7 @@ export interface WalletSliceState {
 const initialState: WalletSliceState = {
   summary: DEFAULT_WALLET_SUMMARY,
   transactions: DEFAULT_WALLET_TRANSACTIONS,
+  savedCards: DEFAULT_SAVED_CARDS,
   activeFundingSession: DEFAULT_WALLET_FUNDING_SESSION,
   proSummary: DEFAULT_PRO_WALLET_SUMMARY,
   proTransactions: DEFAULT_PRO_WALLET_TRANSACTIONS,
@@ -54,6 +58,7 @@ const initialState: WalletSliceState = {
 export interface InitiateFundingPayload {
   amount: number;
   method: WalletFundingMethod;
+  reference?: string;
 }
 
 export const walletSlice = createSlice({
@@ -64,9 +69,9 @@ export const walletSlice = createSlice({
       state,
       action: PayloadAction<InitiateFundingPayload>
     ) {
-      const { amount, method } = action.payload;
+      const { amount, method, reference: providedRef } = action.payload;
       const randomSuffix = Math.floor(100000 + Math.random() * 900000);
-      const reference = `MK-${randomSuffix}`;
+      const reference = providedRef || `MK-${randomSuffix}`;
 
       state.activeFundingSession = {
         id: `fund-session-${randomSuffix}`,
@@ -85,6 +90,16 @@ export const walletSlice = createSlice({
         failureReason: "Transaction Timed Out",
         createdAt: new Date().toISOString(),
       };
+    },
+
+    addSavedCardLocal(state, action: PayloadAction<SavedPaymentCard>) {
+      const exists = state.savedCards.some(
+        (c) =>
+          c.last4 === action.payload.last4 && c.brand === action.payload.brand
+      );
+      if (!exists) {
+        state.savedCards.unshift(action.payload);
+      }
     },
 
     updateFundingStatusLocal(
@@ -271,13 +286,29 @@ export const walletSlice = createSlice({
             hour12: false,
           });
 
+          const monthNames = [
+            "jan",
+            "feb",
+            "mar",
+            "apr",
+            "may",
+            "jun",
+            "jul",
+            "aug",
+            "sep",
+            "oct",
+            "nov",
+            "dec",
+          ];
+          const dynamicMonthKey = `${monthNames[now.getMonth()]}-${now.getFullYear()}`;
+
           state.proTransactions.unshift({
             id: session.transactionId,
             referenceId: `#REF-${session.transactionId.slice(-5)}`,
             dateFormatted,
             dateTimeFormatted: `${dateFormatted}, ${timePart}`,
             dateISO: now.toISOString().slice(0, 10),
-            monthKey: "oct-2026",
+            monthKey: dynamicMonthKey,
             title: `Withdrawal to ${session.bankShortName}`,
             subtitle: "Payout",
             historySubtitle: "Payout",
@@ -296,6 +327,7 @@ export const walletSlice = createSlice({
 
 export const {
   initiateFundingSessionLocal,
+  addSavedCardLocal,
   updateFundingStatusLocal,
   setProPayoutScheduleLocal,
   toggleProPayoutAlertsLocal,
@@ -308,6 +340,8 @@ export const {
 } = walletSlice.actions;
 
 export const selectWalletSummary = (state: RootState) => state.wallet.summary;
+export const selectSavedPaymentCards = (state: RootState) =>
+  state.wallet.savedCards;
 export const selectWalletTransactions = (state: RootState) =>
   state.wallet.transactions;
 export const selectActiveFundingSession = (state: RootState) =>

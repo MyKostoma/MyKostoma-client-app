@@ -1,5 +1,6 @@
 "use client";
 
+import { BellOff } from "lucide-react";
 import { SearchInput } from "@/components/ui/form-fields";
 import { cn } from "@/lib/utils";
 import { ConversationAvatar } from "./conversation-avatar";
@@ -39,16 +40,21 @@ export function ConversationListItem({
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <p
-            className={cn(
-              "text-xs sm:text-sm truncate",
-              isActive || hasUnread
-                ? "font-bold text-foreground"
-                : "font-semibold text-foreground"
+          <div className="flex items-center gap-1.5 min-w-0">
+            <p
+              className={cn(
+                "text-xs sm:text-sm truncate",
+                isActive || hasUnread
+                  ? "font-bold text-foreground"
+                  : "font-semibold text-foreground"
+              )}
+            >
+              {conversation.displayTitle}
+            </p>
+            {conversation.isMuted && (
+              <BellOff className="size-3 text-muted-foreground shrink-0" />
             )}
-          >
-            {conversation.displayTitle}
-          </p>
+          </div>
           <span
             className={cn(
               "text-[11px] shrink-0",

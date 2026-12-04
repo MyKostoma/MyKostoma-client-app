@@ -1,23 +1,11 @@
 "use client";
 
-import { useState, useEffect, Fragment } from "react";
+import { useState, Fragment } from "react";
 import Link from "next/link";
 import { Menu, Bell, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { selectCurrentUser } from "@/store/slices/authSlice";
-import {
-  selectTheme,
-  setTheme,
-  selectNotifications,
-  selectUnreadNotificationsCount,
-  markNotificationAsRead,
-  markAllNotificationsAsRead,
-  removeNotification,
-  clearNotifications,
-  resetMockNotifications,
-} from "@/store/slices/uiSlice";
 import { NotificationModal } from "@/components/modals/notification-modal";
+import { useNotificationModalService } from "@/features/notifications/services/notificationsApi";
 import type { TopBarProps } from "./types";
 
 export function DashboardTopBar({
@@ -30,24 +18,17 @@ export function DashboardTopBar({
   className,
   children,
 }: TopBarProps) {
-  const dispatch = useAppDispatch();
-  const user = useAppSelector(selectCurrentUser);
-  const currentTheme = useAppSelector(selectTheme);
-  const notifications = useAppSelector(selectNotifications);
-  const unreadNotifs = useAppSelector(selectUnreadNotificationsCount);
+  const {
+    notifications,
+    unreadCount: unreadNotifs,
+    markAsRead,
+    markAllAsRead,
+    archiveNotification,
+    clearAll,
+    restoreMock,
+  } = useNotificationModalService();
 
   const [notificationModalOpen, setNotificationModalOpen] = useState(false);
-
-  const displayName =
-    user?.fullName ||
-    `${user?.firstName ?? ""} ${user?.lastName ?? ""}`.trim() ||
-    user?.email ||
-    "User";
-
-  const userInitial =
-    user?.firstName?.[0]?.toUpperCase() ||
-    user?.fullName?.[0]?.toUpperCase() ||
-    "U";
 
   return (
     <header
@@ -139,11 +120,11 @@ export function DashboardTopBar({
               isOpen={notificationModalOpen}
               onClose={() => setNotificationModalOpen(false)}
               notifications={notifications}
-              onMarkAsRead={(id) => dispatch(markNotificationAsRead(id))}
-              onMarkAllAsRead={() => dispatch(markAllNotificationsAsRead())}
-              onRemoveNotification={(id) => dispatch(removeNotification(id))}
-              onClearAll={() => dispatch(clearNotifications())}
-              onRestoreMock={() => dispatch(resetMockNotifications())}
+              onMarkAsRead={markAsRead}
+              onMarkAllAsRead={markAllAsRead}
+              onRemoveNotification={archiveNotification}
+              onClearAll={clearAll}
+              onRestoreMock={restoreMock}
             />
           </div>
         )}

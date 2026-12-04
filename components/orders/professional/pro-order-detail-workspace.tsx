@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import {
+  AlertTriangle,
   Check,
   Clock,
   CloudUpload,
@@ -24,16 +25,17 @@ export interface ProOrderDetailWorkspaceProps {
   completionNotes: string;
   uploadedDeliverableName: string | null;
   onCompletionNotesChange: (value: string) => void;
-  onUploadDeliverable: (fileName: string) => void;
+  onUploadDeliverable: (file: File) => void;
   onStartOrder: () => void;
   onMarkCompleted: () => void;
   onLeaveReview: () => void;
   onMessageConsumer: () => void;
   onViewProfile: () => void;
   onViewEscrowDetails: () => void;
+  onViewReceipt?: () => void;
   onRaiseDispute: () => void;
   onOrderGuidelines: () => void;
-  onDownloadAttachment: (fileName: string) => void;
+  onDownloadAttachment: (fileName: string, dataUrl?: string) => void;
 }
 
 export function ProOrderDetailWorkspace({
@@ -48,6 +50,7 @@ export function ProOrderDetailWorkspace({
   onMessageConsumer,
   onViewProfile,
   onViewEscrowDetails,
+  onViewReceipt,
   onRaiseDispute,
   onOrderGuidelines,
   onDownloadAttachment,
@@ -56,6 +59,8 @@ export function ProOrderDetailWorkspace({
   const isPending = order.status === "pending";
   const isInProgress = order.status === "in-progress";
   const isCompleted = order.status === "completed";
+  const isDisputed = order.status === "disputed";
+  const isReleased = order.escrowStatus === "released";
 
   const handleFilePick = () => {
     fileInputRef.current?.click();
@@ -70,13 +75,44 @@ export function ProOrderDetailWorkspace({
           </div>
           <div className="space-y-0.5">
             <p className="text-xs sm:text-sm font-bold text-background">
-              Order submitted for review
+              {isReleased
+                ? "Escrow released to your wallet"
+                : "Order submitted for review"}
             </p>
             <p className="text-xs text-background/75">
-              The consumer has been notified to confirm completion and release
-              the escrow funds. This usually takes 24-48 hours.
+              {isReleased
+                ? `${order.netEarningsFormatted} has been settled to your wallet balance.`
+                : "The consumer has been notified to confirm completion and release the escrow funds. This usually takes 24-48 hours."}
             </p>
           </div>
+        </div>
+      )}
+
+      {isDisputed && (
+        <div className="rounded-xl border border-error/30 bg-error-bg px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-2xs">
+          <div className="flex items-start gap-3">
+            <div className="size-8 rounded-lg bg-error text-error-foreground flex items-center justify-center shrink-0 mt-0.5">
+              <AlertTriangle className="size-4" />
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-xs sm:text-sm font-bold text-foreground">
+                Dispute Under Review — Escrow Frozen
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Escrow funds ({order.totalAmountFormatted}) are temporarily held
+                while MyKostoma Arbitration reviews case evidence.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onRaiseDispute}
+            className="h-9 px-3.5 rounded-lg text-xs font-bold shrink-0 self-start sm:self-center"
+          >
+            View Case in Disputes
+          </Button>
         </div>
       )}
 
@@ -128,7 +164,7 @@ export function ProOrderDetailWorkspace({
               onClick={onLeaveReview}
               className="h-10 px-4 rounded-lg text-xs font-bold"
             >
-              Leave a Review
+              {order.reviewedByPro ? "View Given Review" : "Leave a Review"}
             </Button>
           )}
 
@@ -156,12 +192,14 @@ export function ProOrderDetailWorkspace({
               <input
                 ref={fileInputRef}
                 type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.zip,.rar,.doc,.docx,.ai,.svg"
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) {
-                    onUploadDeliverable(file.name);
+                    onUploadDeliverable(file);
                   }
+                  e.target.value = "";
                 }}
               />
 
@@ -223,7 +261,10 @@ export function ProOrderDetailWorkspace({
                     variant="default"
                     size="sm"
                     onClick={() =>
-                      onDownloadAttachment(order.finalDeliverable!.name)
+                      onDownloadAttachment(
+                        order.finalDeliverable!.name,
+                        order.finalDeliverable!.dataUrl
+                      )
                     }
                     className="h-8 px-4 rounded-lg text-xs font-bold shrink-0 self-end sm:self-center"
                   >
@@ -320,7 +361,7 @@ export function ProOrderDetailWorkspace({
                       <button
                         type="button"
                         aria-label={`Download ${file.name}`}
-                        onClick={() => onDownloadAttachment(file.name)}
+                        onClick={() => onDownloadAttachment(file.name, file.dataUrl)}
                         className="size-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer shrink-0"
                       >
                         <Download className="size-4" />
@@ -403,6 +444,7 @@ export function ProOrderDetailWorkspace({
             showInitialRequirements={isInProgress || isCompleted}
             onViewProfile={onViewProfile}
             onViewEscrowDetails={onViewEscrowDetails}
+            onViewReceipt={onViewReceipt}
             onRaiseDispute={onRaiseDispute}
             onOrderGuidelines={onOrderGuidelines}
             onDownloadAttachment={onDownloadAttachment}

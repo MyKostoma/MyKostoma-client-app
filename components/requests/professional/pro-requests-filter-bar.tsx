@@ -1,7 +1,9 @@
 "use client";
 
-import { ChevronDown, HelpCircle } from "lucide-react";
+import { Bookmark, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SearchInput, Select } from "@/components/ui/form-fields";
+import { cn } from "@/lib/utils";
 import {
   PRO_REQUEST_BUDGET_OPTIONS,
   PRO_REQUEST_CATEGORY_OPTIONS,
@@ -11,28 +13,60 @@ import type { ProfessionalRequestsFilterState } from "../types";
 
 export interface ProRequestsFilterBarProps {
   filters: ProfessionalRequestsFilterState;
+  savedCount?: number;
   onChange: (filters: ProfessionalRequestsFilterState) => void;
   onApply: () => void;
   onReset: () => void;
+  onToggleSavedOnly?: () => void;
   onLearnMoreVerification: () => void;
 }
 
 export function ProRequestsFilterBar({
   filters,
+  savedCount = 0,
   onChange,
   onApply,
   onReset,
+  onToggleSavedOnly,
   onLearnMoreVerification,
 }: ProRequestsFilterBarProps) {
   return (
     <div className="space-y-5">
-      <div className="space-y-1">
-        <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground">
-          Open Requests
-        </h1>
-        <p className="text-xs sm:text-sm text-muted-foreground">
-          Review and respond to client requests matching your expertise.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground">
+            Open Requests
+          </h1>
+          <p className="text-xs sm:text-sm text-muted-foreground">
+            Review and respond to client requests matching your expertise.
+          </p>
+        </div>
+
+        {onToggleSavedOnly && (
+          <button
+            type="button"
+            onClick={onToggleSavedOnly}
+            className={cn(
+              "self-start sm:self-center inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer",
+              filters.savedOnly
+                ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                : "bg-card text-foreground border-border hover:bg-secondary/60"
+            )}
+          >
+            <Bookmark className="size-3.5 shrink-0" />
+            <span>Saved Requests</span>
+            <span
+              className={cn(
+                "px-1.5 py-0.5 rounded-full text-[10px] font-bold",
+                filters.savedOnly
+                  ? "bg-primary-foreground/20 text-primary-foreground"
+                  : "bg-secondary text-muted-foreground"
+              )}
+            >
+              {savedCount}
+            </span>
+          </button>
+        )}
       </div>
 
       <div className="rounded-xl border border-border bg-card px-4 sm:px-5 py-3.5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -60,7 +94,16 @@ export function ProRequestsFilterBar({
         </button>
       </div>
 
-      <div className="space-y-2.5">
+      <div className="space-y-3">
+        <SearchInput
+          value={filters.searchQuery ?? ""}
+          onChange={(e) =>
+            onChange({ ...filters, searchQuery: e.target.value })
+          }
+          placeholder="Search open requests by title, skill, location or ID..."
+          className="bg-card"
+        />
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
           <div className="lg:col-span-3 space-y-1.5">
             <label
@@ -69,23 +112,13 @@ export function ProRequestsFilterBar({
             >
               CATEGORY
             </label>
-            <div className="relative">
-              <select
-                id="pro-req-category"
-                value={filters.category}
-                onChange={(e) =>
-                  onChange({ ...filters, category: e.target.value })
-                }
-                className="w-full h-10 pl-3.5 pr-9 rounded-lg border border-border bg-card text-xs font-medium text-foreground appearance-none outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all cursor-pointer"
-              >
-                {PRO_REQUEST_CATEGORY_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="size-4 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
+            <Select
+              id="pro-req-category"
+              value={filters.category}
+              onChange={(val) => onChange({ ...filters, category: val })}
+              options={[...PRO_REQUEST_CATEGORY_OPTIONS]}
+              className="h-10 rounded-lg bg-card text-xs"
+            />
           </div>
 
           <div className="lg:col-span-3 space-y-1.5">
@@ -95,23 +128,13 @@ export function ProRequestsFilterBar({
             >
               BUDGET RANGE
             </label>
-            <div className="relative">
-              <select
-                id="pro-req-budget"
-                value={filters.budgetRange}
-                onChange={(e) =>
-                  onChange({ ...filters, budgetRange: e.target.value })
-                }
-                className="w-full h-10 pl-3.5 pr-9 rounded-lg border border-border bg-card text-xs font-medium text-foreground appearance-none outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all cursor-pointer"
-              >
-                {PRO_REQUEST_BUDGET_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="size-4 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
+            <Select
+              id="pro-req-budget"
+              value={filters.budgetRange}
+              onChange={(val) => onChange({ ...filters, budgetRange: val })}
+              options={[...PRO_REQUEST_BUDGET_OPTIONS]}
+              className="h-10 rounded-lg bg-card text-xs"
+            />
           </div>
 
           <div className="lg:col-span-3 space-y-1.5">
@@ -121,47 +144,33 @@ export function ProRequestsFilterBar({
             >
               LOCATION
             </label>
-            <div className="relative">
-              <select
-                id="pro-req-location"
-                value={filters.location}
-                onChange={(e) =>
-                  onChange({ ...filters, location: e.target.value })
-                }
-                className="w-full h-10 pl-3.5 pr-9 rounded-lg border border-border bg-card text-xs font-medium text-foreground appearance-none outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all cursor-pointer"
-              >
-                {PRO_REQUEST_LOCATION_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="size-4 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
+            <Select
+              id="pro-req-location"
+              value={filters.location}
+              onChange={(val) => onChange({ ...filters, location: val })}
+              options={[...PRO_REQUEST_LOCATION_OPTIONS]}
+              className="h-10 rounded-lg bg-card text-xs"
+            />
           </div>
 
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-3 flex items-center gap-2">
             <Button
               type="button"
               variant="default"
               onClick={onApply}
-              className="w-full h-10 rounded-lg text-xs font-semibold shadow-xs"
+              className="flex-1 h-10 rounded-lg text-xs font-semibold shadow-xs"
             >
               Apply Filters
             </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onReset}
+              className="h-10 px-4 rounded-lg text-xs font-medium shrink-0"
+            >
+              Reset
+            </Button>
           </div>
-        </div>
-
-        <div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onReset}
-            className="h-8 px-4 rounded-lg text-xs font-medium"
-          >
-            Reset
-          </Button>
         </div>
       </div>
     </div>

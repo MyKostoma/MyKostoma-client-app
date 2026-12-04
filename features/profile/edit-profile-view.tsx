@@ -109,6 +109,17 @@ function ProfessionalEditProfileContent({
     skillInput,
     setSkillInput,
     avatarUrl,
+    teamStrength,
+    setTeamStrength,
+    websiteUrl,
+    setWebsiteUrl,
+    instagramUrl,
+    setInstagramUrl,
+    linkedinUrl,
+    setLinkedinUrl,
+    facebookUrl,
+    setFacebookUrl,
+    pendingContactUpdateSummary,
     showMapPicker,
     setShowMapPicker,
     contactModalOpen,
@@ -149,6 +160,12 @@ function ProfessionalEditProfileContent({
         skills={skills}
         skillInput={skillInput}
         avatarUrl={avatarUrl}
+        teamStrength={teamStrength}
+        websiteUrl={websiteUrl}
+        instagramUrl={instagramUrl}
+        linkedinUrl={linkedinUrl}
+        facebookUrl={facebookUrl}
+        pendingContactUpdateSummary={pendingContactUpdateSummary}
         isSaving={isSaving}
         onFullNameChange={handleFullNameChange}
         onCategoryChange={setCategory}
@@ -156,6 +173,11 @@ function ProfessionalEditProfileContent({
         onToggleMapPicker={() => setShowMapPicker((prev) => !prev)}
         onSelectPresetLocation={handleSelectPresetLocation}
         onBioChange={handleBioChange}
+        onTeamStrengthChange={setTeamStrength}
+        onWebsiteUrlChange={setWebsiteUrl}
+        onInstagramUrlChange={setInstagramUrl}
+        onLinkedinUrlChange={setLinkedinUrl}
+        onFacebookUrlChange={setFacebookUrl}
         onSkillInputChange={setSkillInput}
         onAddSkill={handleAddSkill}
         onRemoveSkill={handleRemoveSkill}

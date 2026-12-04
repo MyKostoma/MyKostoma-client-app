@@ -72,6 +72,19 @@ export interface EditProfileFormValues {
   bio: string;
   skills: string[];
   avatarUrl: string;
+  teamStrength?: string;
+  websiteUrl?: string;
+  instagramUrl?: string;
+  linkedinUrl?: string;
+  facebookUrl?: string;
+}
+
+export interface PendingContactUpdateRecord {
+  email?: string;
+  phone?: string;
+  reason: string;
+  submittedAt: string;
+  status: "pending";
 }
 
 export interface ConsumerEditProfileFormValues {

@@ -4,18 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Bell, ChevronDown, Menu, MessageSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { useAppSelector } from "@/store/hooks";
 import { selectCurrentUser } from "@/store/slices/authSlice";
-import {
-  selectNotifications,
-  selectUnreadNotificationsCount,
-  markNotificationAsRead,
-  markAllNotificationsAsRead,
-  removeNotification,
-  clearNotifications,
-  resetMockNotifications,
-} from "@/store/slices/uiSlice";
 import { NotificationModal } from "@/components/modals/notification-modal";
+import { useNotificationModalService } from "@/features/notifications/services/notificationsApi";
 import { useDashboardMobileMenu } from "@/providers/dashboard-top-bar-context";
 import type { WalletTopBarProps } from "../types";
 
@@ -31,10 +23,16 @@ export function WalletTopBar({
 }: WalletTopBarProps) {
   const contextMenuClick = useDashboardMobileMenu();
   const effectiveMenuClick = onMenuClick ?? contextMenuClick;
-  const dispatch = useAppDispatch();
   const user = useAppSelector(selectCurrentUser);
-  const notifications = useAppSelector(selectNotifications);
-  const unreadNotifs = useAppSelector(selectUnreadNotificationsCount);
+  const {
+    notifications,
+    unreadCount: unreadNotifs,
+    markAsRead,
+    markAllAsRead,
+    archiveNotification,
+    clearAll,
+    restoreMock,
+  } = useNotificationModalService();
   const [notificationModalOpen, setNotificationModalOpen] = useState(false);
 
   const displayName =
@@ -132,20 +130,22 @@ export function WalletTopBar({
             className="relative size-9 rounded-xl border border-border bg-card hover:bg-secondary/60 text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer"
           >
             <Bell className="size-4" />
-            <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
-              {unreadNotifs > 0 ? unreadNotifs : 3}
-            </span>
+            {unreadNotifs > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
+                {unreadNotifs}
+              </span>
+            )}
           </button>
 
           <NotificationModal
             isOpen={notificationModalOpen}
             onClose={() => setNotificationModalOpen(false)}
             notifications={notifications}
-            onMarkAsRead={(id) => dispatch(markNotificationAsRead(id))}
-            onMarkAllAsRead={() => dispatch(markAllNotificationsAsRead())}
-            onRemoveNotification={(id) => dispatch(removeNotification(id))}
-            onClearAll={() => dispatch(clearNotifications())}
-            onRestoreMock={() => dispatch(resetMockNotifications())}
+            onMarkAsRead={markAsRead}
+            onMarkAllAsRead={markAllAsRead}
+            onRemoveNotification={archiveNotification}
+            onClearAll={clearAll}
+            onRestoreMock={restoreMock}
           />
         </div>
 

@@ -2,6 +2,7 @@
 
 import { WalletTransactionDetailCards } from "@/components/wallet/wallet-transaction-detail-cards";
 import { ProWalletTransactionDetail } from "@/components/wallet/professional/pro-wallet-transaction-detail";
+import { ReceiptModal } from "@/components/modals/receipt-modal";
 import { WalletTopBar } from "@/components/layouts/top-bars/wallet/wallet-top-bar";
 import { ProfessionalWalletTopBar } from "@/components/layouts/top-bars/wallet/professional-wallet-top-bar";
 import { DashboardTopBarSlot } from "@/providers/dashboard-top-bar-context";
@@ -21,6 +22,8 @@ function ConsumerWalletTransactionDetailView({
   const {
     transaction,
     copiedReference,
+    receiptData,
+    handleCloseReceipt,
     handleCopyReference,
     handleDownloadReceipt,
     handleShareDetails,
@@ -49,6 +52,12 @@ function ConsumerWalletTransactionDetailView({
           onContactSupport={handleContactSupport}
         />
       </div>
+
+      <ReceiptModal
+        isOpen={Boolean(receiptData)}
+        receipt={receiptData}
+        onClose={handleCloseReceipt}
+      />
     </>
   );
 }
@@ -59,6 +68,8 @@ export function ProfessionalWalletTransactionDetailView({
   const {
     transaction,
     copiedReference,
+    receiptData,
+    handleCloseReceipt,
     handleCopyReference,
     handleBackToHistory,
     handleDownloadReceipt,
@@ -67,6 +78,38 @@ export function ProfessionalWalletTransactionDetailView({
     handleContactSupport,
     handleReportIssue,
   } = useProWalletTransactionDetailService(transactionId);
+
+  if (!transaction) {
+    return (
+      <>
+        <DashboardTopBarSlot>
+          <ProfessionalWalletTopBar
+            breadcrumbs={[
+              { label: "Wallet", href: "/wallet" },
+              { label: "Transaction History", href: "/wallet/transactions" },
+              { label: "Not Found" },
+            ]}
+          />
+        </DashboardTopBarSlot>
+
+        <div className="rounded-xl border border-border bg-card p-8 text-center">
+          <h2 className="text-base font-semibold text-foreground">
+            Transaction not found
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            This transaction reference does not match your current wallet history.
+          </p>
+          <button
+            type="button"
+            onClick={handleBackToHistory}
+            className="mt-4 inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Back to Transaction History
+          </button>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -90,6 +133,12 @@ export function ProfessionalWalletTransactionDetailView({
         onDownloadReceipt={handleDownloadReceipt}
         onContactSupport={handleContactSupport}
         onReportIssue={handleReportIssue}
+      />
+
+      <ReceiptModal
+        isOpen={Boolean(receiptData)}
+        receipt={receiptData}
+        onClose={handleCloseReceipt}
       />
     </>
   );
