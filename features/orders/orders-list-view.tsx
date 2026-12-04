@@ -163,12 +163,24 @@ export function ProfessionalOrdersListView() {
     setActiveTab,
     searchQuery,
     setSearchQuery,
+    filters,
+    setFilters,
+    serviceCategoryOptions,
+    activeFiltersCount,
+    isFilterOpen,
+    setIsFilterOpen,
+    handleResetFilters,
     currentPage,
     setCurrentPage,
     totalCount,
     totalPages,
+    pageSize,
     filteredOrders,
     kpis,
+    receiptData,
+    handleCloseReceipt,
+    handleViewReceipt,
+    handleMessageConsumer,
     handleViewOrder,
     handleRowPrimaryAction,
     handleToggleFilters,
@@ -212,13 +224,20 @@ export function ProfessionalOrdersListView() {
           <div className="flex items-center gap-2.5 shrink-0">
             <Button
               type="button"
-              variant="outline"
+              variant={
+                isFilterOpen || activeFiltersCount > 0 ? "default" : "outline"
+              }
               size="sm"
               onClick={handleToggleFilters}
               leadingIcon={<Filter className="size-3.5" />}
               className="h-9 px-3.5 rounded-lg text-xs font-semibold"
             >
-              Filters
+              <span>Filters</span>
+              {activeFiltersCount > 0 && (
+                <span className="ml-1.5 px-1.5 rounded-full bg-primary-foreground/20 text-[10px] font-bold">
+                  {activeFiltersCount}
+                </span>
+              )}
             </Button>
 
             <Button
@@ -234,18 +253,37 @@ export function ProfessionalOrdersListView() {
           </div>
         </div>
 
+        <OrdersFilterPanel
+          isOpen={isFilterOpen}
+          filters={filters}
+          serviceAreas={serviceCategoryOptions}
+          activeCount={activeFiltersCount}
+          onChange={setFilters}
+          onReset={handleResetFilters}
+          onClose={() => setIsFilterOpen(false)}
+        />
+
         <ProOrdersTable
           orders={filteredOrders}
           currentPage={currentPage}
           totalPages={totalPages}
           totalCount={totalCount}
+          pageSize={pageSize}
           onPageChange={setCurrentPage}
           onSelectOrder={handleViewOrder}
           onRowAction={handleRowPrimaryAction}
+          onMessageConsumer={handleMessageConsumer}
+          onViewReceipt={handleViewReceipt}
         />
 
         <ProOrdersKpiRow metrics={kpis} />
       </div>
+
+      <ReceiptModal
+        isOpen={Boolean(receiptData)}
+        receipt={receiptData}
+        onClose={handleCloseReceipt}
+      />
     </>
   );
 }

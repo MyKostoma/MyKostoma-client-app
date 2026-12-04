@@ -18,6 +18,7 @@ export function VerificationStatusResultCard({
   onGoToDashboard,
   onBackToOverview,
   onStartVerification,
+  onSimulateApproval,
 }: VerificationStatusResultCardProps) {
   if (record.status === "verified") {
     return (
@@ -163,12 +164,24 @@ export function VerificationStatusResultCard({
         </div>
 
         <div className="space-y-3 pt-1">
+          {onSimulateApproval && (
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              onClick={onSimulateApproval}
+              className="w-full h-11 rounded-lg text-sm font-semibold shadow-xs"
+            >
+              Simulate Approval (Demo)
+            </Button>
+          )}
+
           <Button
             type="button"
-            variant="default"
+            variant={onSimulateApproval ? "outline" : "default"}
             size="sm"
             onClick={onGoToDashboard}
-            className="w-full h-11 rounded-lg text-sm font-semibold shadow-xs"
+            className="w-full h-11 rounded-lg text-sm font-semibold"
           >
             Go to Dashboard
           </Button>

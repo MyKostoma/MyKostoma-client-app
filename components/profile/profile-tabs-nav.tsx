@@ -64,7 +64,7 @@ export function ProfileTabsNav({
     <nav
       aria-label="Profile section navigation"
       className={cn(
-        "w-full sticky top-2 sm:static z-20 rounded-full sm:rounded-none sm:rounded-b-2xl border border-border sm:border-t sm:border-t-border/70 bg-card/95 backdrop-blur-md p-1.5 sm:px-6 sm:py-0 shadow-2xs transition-all duration-200",
+        "w-full sticky top-0 sm:static z-20 rounded-full sm:rounded-none sm:rounded-b-2xl border border-border sm:border-t sm:border-t-border/70 bg-card/95 backdrop-blur-md p-1.5 sm:px-6 sm:py-0 shadow-2xs transition-all duration-200",
         isStuck && "shadow-md border-border/90",
         className
       )}

@@ -430,6 +430,9 @@ const disputesSlice = createSlice({
           d.id.toLowerCase() === key || d.code.toLowerCase() === key
       );
       if (dispute) {
+        dispute.timeline = dispute.timeline.map((step) =>
+          step.state === "current" ? { ...step, state: "completed" } : step
+        );
         dispute.timeline.push({
           id: `tl-adm-${Date.now()}`,
           title: `Mediator Note Sent: ${subject}`,

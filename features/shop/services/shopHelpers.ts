@@ -325,7 +325,10 @@ export function buildOrderFromConfirmation(
 export const INITIAL_PRO_SERVICE_FORM_VALUES: ProShopServiceFormValues = {
   title: "",
   category: "",
-  deliveryValue: "5",
+  customCategory: "",
+  packageLabel: "Standard Package",
+  revisionsLabel: "3 Rounds Included",
+  deliveryValue: "",
   deliveryUnit: "Days",
   description: "",
   price: "",
@@ -369,43 +372,48 @@ export function buildProShopServiceFromForm(
   status: ProShopServiceStatus,
   existing?: ProShopServiceItem
 ): ProShopServiceItem {
-  const numericPrice =
-    Number(String(values.price).replace(/[^0-9.]/g, "")) || 150000;
+  const numericPrice = Number(String(values.price).replace(/[^0-9.]/g, "")) || 0;
   const priceFormatted = `₦${numericPrice.toLocaleString("en-NG")}`;
   const fallbackCover =
     "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1200&q=80";
-  const coverUrl = values.coverImageUrl || existing?.coverImageUrl || fallbackCover;
-  const gallery =
-    values.galleryImages.length > 0
-      ? [coverUrl, ...values.galleryImages.filter((img) => img !== coverUrl)]
-      : existing?.galleryImages ?? [coverUrl];
+  const coverUrl = values.coverImageUrl.trim() || (!existing ? fallbackCover : "");
+  const cleanGallery = values.galleryImages.filter((img) => Boolean(img) && img !== coverUrl);
+  const gallery = coverUrl ? [coverUrl, ...cleanGallery] : cleanGallery;
 
-  const descriptionText =
-    values.description.trim() ||
-    "Complete tailored service package delivered with clear milestones and transparent communication.";
+  const resolvedCategory =
+    values.category === "Others" && values.customCategory?.trim()
+      ? values.customCategory.trim()
+      : values.category.trim();
+
+  const descriptionText = values.description.trim();
+  const deliveryVal = values.deliveryValue.trim() || "5";
 
   return {
     id: existing?.id ?? `pro-svc-${Date.now()}`,
-    title: values.title.trim() || "New Service Package",
+    title: values.title.trim(),
     shortDescription:
       descriptionText.length > 90
         ? `${descriptionText.slice(0, 87)}...`
         : descriptionText,
     fullDescription: descriptionText,
-    category: values.category || "Interior Design",
-    packageLabel: existing?.packageLabel ?? "Premium Package",
+    category: resolvedCategory,
+    packageLabel:
+      values.packageLabel?.trim() || existing?.packageLabel || "Standard Package",
     price: numericPrice,
     priceFormatted,
     priceUnitLabel: "PER PROJECT",
     status,
-    deliveryValue: values.deliveryValue || "5",
+    deliveryValue: deliveryVal,
     deliveryUnit: values.deliveryUnit || "Days",
-    deliveryLabel: `${values.deliveryValue || "5"} ${values.deliveryUnit || "Days"}`,
-    revisionsLabel: existing?.revisionsLabel ?? "3 Rounds Included",
+    deliveryLabel: `${deliveryVal} ${values.deliveryUnit || "Days"}`,
+    revisionsLabel:
+      values.revisionsLabel?.trim() ||
+      existing?.revisionsLabel ||
+      "3 Rounds Included",
     coverImageUrl: coverUrl,
     galleryImages: gallery,
     tags: existing?.tags ?? [
-      `#${(values.category || "SERVICE").replace(/[^a-zA-Z0-9]/g, "").toUpperCase()}`,
+      `#${resolvedCategory.replace(/[^a-zA-Z0-9]/g, "").toUpperCase() || "SERVICE"}`,
       "#MYKOSTOMA",
     ],
     insights: existing?.insights ?? {

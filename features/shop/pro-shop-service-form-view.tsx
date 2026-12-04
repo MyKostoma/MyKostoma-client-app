@@ -22,6 +22,7 @@ export function ProShopServiceFormView({
     handlePublishService,
     handleGoToMyShop,
     handleViewPublishedService,
+    handleCopyPublishedLink,
   } = useProShopServiceFormService(serviceId);
 
   return (
@@ -47,6 +48,7 @@ export function ProShopServiceFormView({
         <ProShopPublishSuccess
           onGoToMyShop={handleGoToMyShop}
           onViewService={handleViewPublishedService}
+          onCopyLink={handleCopyPublishedLink}
         />
       ) : (
         <ProShopServiceForm

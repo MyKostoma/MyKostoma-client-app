@@ -45,6 +45,7 @@ function StepStatusPill({ status }: { status: SettingsStepStatus }) {
 
 export function VerificationSettingsPanel({
   identityVerified,
+  identityStatus: identityStatusProp,
   businessInfo,
   credentialsInfo,
   completedSteps,
@@ -55,9 +56,8 @@ export function VerificationSettingsPanel({
   onOpenCredentialsModal,
   onContactSupport,
 }: VerificationSettingsPanelProps) {
-  const identityStatus: SettingsStepStatus = identityVerified
-    ? "verified"
-    : "action-required";
+  const identityStatus: SettingsStepStatus =
+    identityStatusProp ?? (identityVerified ? "verified" : "action-required");
 
   const progressWidth = Math.max(
     18,

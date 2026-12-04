@@ -193,6 +193,13 @@ export function ProfessionalQuotationsListView() {
     setActiveTab,
     searchQuery,
     setSearchQuery,
+    filters,
+    serviceOptions,
+    activeFiltersCount,
+    isFilterOpen,
+    setIsFilterOpen,
+    handleUpdateFilters,
+    handleResetFilters,
     currentPage,
     setCurrentPage,
     totalCount,
@@ -200,6 +207,7 @@ export function ProfessionalQuotationsListView() {
     filteredQuotations,
     kpis,
     handleViewQuote,
+    handleMessageClient,
     handleCreateNewQuote,
     handleToggleFilters,
   } = useProfessionalQuotationsListService();
@@ -212,7 +220,7 @@ export function ProfessionalQuotationsListView() {
         />
       </DashboardTopBarSlot>
 
-      <div className="space-y-6">
+      <div className="space-y-5">
         <div className="flex sm:hidden items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">
             Manage and track your professional service estimates.
@@ -229,36 +237,43 @@ export function ProfessionalQuotationsListView() {
           </Button>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-2.5 sm:px-4 sm:py-2.5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <QuotationsFilterTabs
-            activeTab={activeTab}
-            onTabChange={setActiveTab}
-            tabs={PROFESSIONAL_QUOTATION_TABS}
-            className="flex-1"
-          />
+        <QuotationsFilterTabs
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          tabs={PROFESSIONAL_QUOTATION_TABS}
+        />
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="w-full sm:w-56 lg:w-64">
-              <SearchInput
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search quotes..."
-                className="h-9 text-xs bg-secondary/40"
-              />
-            </div>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleToggleFilters}
-              leadingIcon={<SlidersHorizontal className="size-3.5" />}
-              className="h-9 px-3.5 rounded-lg text-xs font-semibold shrink-0"
-            >
-              Filters
-            </Button>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div className="w-full sm:max-w-xs">
+            <SearchInput
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search quotes by code, client, service..."
+              className="h-9 text-xs bg-card"
+            />
           </div>
+
+          <Button
+            type="button"
+            variant={isFilterOpen || activeFiltersCount > 0 ? "default" : "outline"}
+            size="sm"
+            onClick={handleToggleFilters}
+            leadingIcon={<SlidersHorizontal className="size-3.5" />}
+            className="h-9 px-3.5 rounded-lg text-xs font-semibold shrink-0 self-end sm:self-auto"
+          >
+            Filters{activeFiltersCount > 0 ? ` (${activeFiltersCount})` : ""}
+          </Button>
         </div>
+
+        <QuotationsFilterPanel
+          isOpen={isFilterOpen}
+          filters={filters}
+          requestOptions={serviceOptions}
+          activeCount={activeFiltersCount}
+          onChange={handleUpdateFilters}
+          onReset={handleResetFilters}
+          onClose={() => setIsFilterOpen(false)}
+        />
 
         <ProQuotationsTable
           quotations={filteredQuotations}
@@ -267,6 +282,7 @@ export function ProfessionalQuotationsListView() {
           totalCount={totalCount}
           onPageChange={setCurrentPage}
           onSelectQuote={handleViewQuote}
+          onMessageClient={handleMessageClient}
         />
 
         <ProQuotationsKpiStrip metrics={kpis} />

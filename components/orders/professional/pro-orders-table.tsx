@@ -1,7 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
-import { Clock, Lock, Unlock, Wallet, Zap } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Clock,
+  Eye,
+  Lock,
+  MessageSquare,
+  MoreVertical,
+  Receipt,
+  Unlock,
+  Wallet,
+  Zap,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FallbackImage } from "@/components/ui/fallback-image";
 import {
@@ -178,9 +188,12 @@ export interface ProOrdersTableProps {
   currentPage: number;
   totalPages: number;
   totalCount: number;
+  pageSize?: number;
   onPageChange: (page: number) => void;
   onSelectOrder: (order: ProfessionalOrderItem) => void;
   onRowAction: (order: ProfessionalOrderItem) => void;
+  onMessageConsumer?: (order: ProfessionalOrderItem) => void;
+  onViewReceipt?: (order: ProfessionalOrderItem) => void;
 }
 
 export function ProOrdersTable({
@@ -188,16 +201,152 @@ export function ProOrdersTable({
   currentPage,
   totalPages,
   totalCount,
+  pageSize = 5,
   onPageChange,
   onSelectOrder,
   onRowAction,
+  onMessageConsumer,
+  onViewReceipt,
 }: ProOrdersTableProps) {
-  const startItem = orders.length > 0 ? 1 : 0;
-  const endItem = orders.length;
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const startItem = orders.length > 0 ? (currentPage - 1) * pageSize + 1 : 0;
+  const endItem =
+    orders.length > 0 ? (currentPage - 1) * pageSize + orders.length : 0;
+
+  useEffect(() => {
+    if (!openMenuId) return;
+    const handleDocClick = () => setOpenMenuId(null);
+    document.addEventListener("click", handleDocClick);
+    return () => document.removeEventListener("click", handleDocClick);
+  }, [openMenuId]);
+
+  const getActionMeta = (order: ProfessionalOrderItem) => {
+    const actionLabel =
+      order.status === "pending"
+        ? "Start Order"
+        : order.status === "in-progress"
+          ? "Deliver Work"
+          : order.status === "disputed"
+            ? "Review Case"
+            : "View Details";
+    const isPrimaryAction =
+      order.status === "pending" || order.status === "in-progress";
+    return { actionLabel, isPrimaryAction };
+  };
 
   return (
-    <div className="rounded-2xl border border-border bg-card shadow-2xs overflow-hidden">
-      <div className="overflow-x-auto">
+    <div className="rounded-2xl border border-border bg-card shadow-2xs overflow-visible">
+      <div className="md:hidden divide-y divide-border/70">
+        {orders.length === 0 ? (
+          <div className="py-12 px-5 text-center text-xs sm:text-sm text-muted-foreground">
+            No orders match your current filter.
+          </div>
+        ) : (
+          orders.map((order) => {
+            const isReleased = order.escrowStatus === "released";
+            const { actionLabel, isPrimaryAction } = getActionMeta(order);
+
+            return (
+              <div
+                key={order.id}
+                onClick={() => onSelectOrder(order)}
+                className="p-4 space-y-3 hover:bg-secondary/35 transition-colors cursor-pointer"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-foreground">
+                        #{order.code}
+                      </span>
+                      <ProOrderStatusPill
+                        status={order.status}
+                        variant="table"
+                      />
+                    </div>
+                    <p className="text-xs font-semibold text-foreground truncate">
+                      {order.serviceTitle}
+                    </p>
+                  </div>
+                  <span className="text-xs font-extrabold text-foreground whitespace-nowrap">
+                    {order.tableAmount}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FallbackImage
+                      src={order.consumerAvatarUrl}
+                      alt={order.consumerName}
+                      variant="avatar"
+                      className="size-6 text-[9px] shrink-0"
+                    />
+                    <span className="font-medium text-foreground truncate">
+                      {order.consumerName}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1 text-[11px] font-semibold",
+                        isReleased ? "text-success" : "text-muted-foreground"
+                      )}
+                    >
+                      {isReleased ? (
+                        <Unlock className="size-3 shrink-0" />
+                      ) : (
+                        <Lock className="size-3 shrink-0" />
+                      )}
+                      {isReleased ? "Released" : "Held"}
+                    </span>
+                    <span className="text-[11px]">{order.dateShort}</span>
+                  </div>
+                </div>
+
+                <div
+                  className="flex items-center gap-2 pt-1"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <Button
+                    type="button"
+                    variant={isPrimaryAction ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => onRowAction(order)}
+                    className="flex-1 h-8 rounded-lg text-[11px] font-bold"
+                  >
+                    {actionLabel}
+                  </Button>
+                  {onMessageConsumer && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Message ${order.consumerName}`}
+                      onClick={() => onMessageConsumer(order)}
+                      className="h-8 px-2.5 rounded-lg"
+                    >
+                      <MessageSquare className="size-3.5" />
+                    </Button>
+                  )}
+                  {onViewReceipt && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label={`View receipt for ${order.code}`}
+                      onClick={() => onViewReceipt(order)}
+                      className="h-8 px-2.5 rounded-lg"
+                    >
+                      <Receipt className="size-3.5" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-left border-collapse min-w-[820px]">
           <thead>
             <tr className="border-b border-border bg-secondary/40">
@@ -241,16 +390,7 @@ export function ProOrdersTable({
             ) : (
               orders.map((order) => {
                 const isReleased = order.escrowStatus === "released";
-                const actionLabel =
-                  order.status === "pending"
-                    ? "Start Order"
-                    : order.status === "in-progress"
-                      ? "Mark Completed"
-                      : order.status === "disputed"
-                        ? "Review Case"
-                        : "View Details";
-                const isPrimaryAction =
-                  order.status === "pending" || order.status === "in-progress";
+                const { actionLabel, isPrimaryAction } = getActionMeta(order);
 
                 return (
                   <tr
@@ -311,19 +451,80 @@ export function ProOrdersTable({
                       {order.dateShort}
                     </td>
 
-                    <td className="py-4 px-5 text-right">
-                      <Button
-                        type="button"
-                        variant={isPrimaryAction ? "default" : "outline"}
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onRowAction(order);
-                        }}
-                        className="h-8 px-3 rounded-lg text-[11px] font-bold whitespace-nowrap"
-                      >
-                        {actionLabel}
-                      </Button>
+                    <td
+                      className="py-4 px-5 text-right relative"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <Button
+                          type="button"
+                          variant={isPrimaryAction ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => onRowAction(order)}
+                          className="h-8 px-3 rounded-lg text-[11px] font-bold whitespace-nowrap"
+                        >
+                          {actionLabel}
+                        </Button>
+
+                        <button
+                          type="button"
+                          aria-label={`More actions for ${order.code}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenMenuId((prev) =>
+                              prev === order.id ? null : order.id
+                            );
+                          }}
+                          className="size-8 rounded-lg border border-border bg-card hover:bg-secondary/70 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                        >
+                          <MoreVertical className="size-3.5" />
+                        </button>
+                      </div>
+
+                      {openMenuId === order.id && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="absolute right-5 top-14 z-30 w-44 rounded-xl border border-border bg-card shadow-lg py-1.5 text-left"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              onSelectOrder(order);
+                            }}
+                            className="w-full px-3.5 py-2 text-xs font-medium text-foreground hover:bg-secondary/60 flex items-center gap-2 cursor-pointer"
+                          >
+                            <Eye className="size-3.5 text-muted-foreground" />
+                            <span>View Order Details</span>
+                          </button>
+                          {onMessageConsumer && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                onMessageConsumer(order);
+                              }}
+                              className="w-full px-3.5 py-2 text-xs font-medium text-foreground hover:bg-secondary/60 flex items-center gap-2 cursor-pointer"
+                            >
+                              <MessageSquare className="size-3.5 text-muted-foreground" />
+                              <span>Message Client</span>
+                            </button>
+                          )}
+                          {onViewReceipt && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                onViewReceipt(order);
+                              }}
+                              className="w-full px-3.5 py-2 text-xs font-medium text-foreground hover:bg-secondary/60 flex items-center gap-2 cursor-pointer"
+                            >
+                              <Receipt className="size-3.5 text-muted-foreground" />
+                              <span>View Receipt</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );

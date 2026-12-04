@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { ArrowLeft, Info, SquarePen, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type {
@@ -22,6 +23,8 @@ export function ProRequestQuoteSubmittedDetail({
   onEditQuote,
   onWithdrawQuote,
 }: ProRequestQuoteSubmittedDetailProps) {
+  const [confirmingWithdraw, setConfirmingWithdraw] = useState(false);
+
   return (
     <div className="max-w-4xl mx-auto space-y-5">
       <button
@@ -115,27 +118,58 @@ export function ProRequestQuoteSubmittedDetail({
           </div>
 
           <div className="pt-3 border-t border-border/70 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={onEditQuote}
-              leadingIcon={<SquarePen className="size-3.5" />}
-              className="w-full sm:w-40 h-9 rounded-lg text-xs font-bold"
-            >
-              Edit Quote
-            </Button>
+            {confirmingWithdraw ? (
+              <div className="flex flex-wrap items-center justify-center gap-2.5 w-full">
+                <span className="text-xs font-semibold text-destructive">
+                  Withdraw this quote permanently?
+                </span>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => {
+                    setConfirmingWithdraw(false);
+                    onWithdrawQuote();
+                  }}
+                  className="h-9 px-4 rounded-lg text-xs font-bold"
+                >
+                  Confirm Withdraw
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setConfirmingWithdraw(false)}
+                  className="h-9 px-4 rounded-lg text-xs font-semibold"
+                >
+                  Keep Quote
+                </Button>
+              </div>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={onEditQuote}
+                  leadingIcon={<SquarePen className="size-3.5" />}
+                  className="w-full sm:w-40 h-9 rounded-lg text-xs font-bold"
+                >
+                  Edit Quote
+                </Button>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onWithdrawQuote}
-              leadingIcon={<Trash2 className="size-3.5" />}
-              className="w-full sm:w-40 h-9 rounded-lg text-xs font-semibold text-muted-foreground hover:text-error"
-            >
-              Withdraw
-            </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setConfirmingWithdraw(true)}
+                  leadingIcon={<Trash2 className="size-3.5" />}
+                  className="w-full sm:w-40 h-9 rounded-lg text-xs font-semibold text-muted-foreground hover:text-error"
+                >
+                  Withdraw
+                </Button>
+              </>
+            )}
           </div>
         </div>
 

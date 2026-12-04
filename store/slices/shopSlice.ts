@@ -25,6 +25,7 @@ export interface ShopState {
   placedOrders: ShopOrderConfirmation[];
   proShopProfile: ProShopProfile;
   proServices: ProShopServiceItem[];
+  deletedProServiceIds: string[];
   proActiveTab: ProShopMainTab;
   proSearchQuery: string;
   proStatusFilter: ProShopStatusFilter;
@@ -36,6 +37,7 @@ const initialState: ShopState = {
   placedOrders: [],
   proShopProfile: DEFAULT_PRO_SHOP_PROFILE,
   proServices: DEFAULT_PRO_SHOP_SERVICES,
+  deletedProServiceIds: [],
   proActiveTab: "services",
   proSearchQuery: "",
   proStatusFilter: "all",
@@ -194,6 +196,9 @@ const shopSlice = createSlice({
       action: PayloadAction<ProShopServiceItem>
     ) => {
       state.proServices = [action.payload, ...state.proServices];
+      state.deletedProServiceIds = state.deletedProServiceIds.filter(
+        (id) => id !== action.payload.id
+      );
     },
     updateProShopServiceLocal: (
       state,
@@ -218,6 +223,25 @@ const shopSlice = createSlice({
       state.proServices = state.proServices.filter(
         (s) => s.id !== action.payload
       );
+      if (!state.deletedProServiceIds.includes(action.payload)) {
+        state.deletedProServiceIds.push(action.payload);
+      }
+    },
+    updateProShopProfileLocal: (
+      state,
+      action: PayloadAction<{
+        shopName: string;
+        location: string;
+        responseTime: string;
+        aboutBio: string;
+        avatarUrl?: string;
+        coverBannerUrl?: string;
+      }>
+    ) => {
+      state.proShopProfile = {
+        ...state.proShopProfile,
+        ...action.payload,
+      };
     },
   },
 });
@@ -232,6 +256,7 @@ export const {
   updateProShopServiceLocal,
   toggleProShopServiceStatusLocal,
   deleteProShopServiceLocal,
+  updateProShopProfileLocal,
 } = shopSlice.actions;
 
 export const selectShopServices = (state: RootState) => state.shop.services;
@@ -243,6 +268,8 @@ export const selectProShopProfile = (state: RootState) =>
   state.shop.proShopProfile;
 export const selectProShopServices = (state: RootState) =>
   state.shop.proServices;
+export const selectDeletedProServiceIds = (state: RootState) =>
+  state.shop.deletedProServiceIds;
 export const selectProShopActiveTab = (state: RootState) =>
   state.shop.proActiveTab;
 export const selectProShopSearchQuery = (state: RootState) =>

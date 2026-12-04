@@ -15,6 +15,7 @@ export function VerificationSettingsView() {
   const {
     isProfessional,
     identityVerified,
+    identityStatus,
     businessInfo,
     credentialsInfo,
     completedSteps,
@@ -50,6 +51,7 @@ export function VerificationSettingsView() {
         ) : (
           <VerificationSettingsPanel
             identityVerified={identityVerified}
+            identityStatus={identityStatus}
             businessInfo={businessInfo}
             credentialsInfo={credentialsInfo}
             completedSteps={completedSteps}

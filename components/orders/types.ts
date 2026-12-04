@@ -202,6 +202,7 @@ export interface ProfessionalOrderFileAttachment {
   size: string;
   type: "pdf" | "image" | "archive";
   statusLabel?: string;
+  dataUrl?: string;
 }
 
 export interface ProfessionalOrderTimelineStep {
@@ -222,11 +223,13 @@ export interface ProfessionalEscrowTimelineStep {
 export interface ProfessionalOrderItem {
   id: string;
   code: string;
+  consumerId?: string;
   consumerName: string;
   consumerAvatarUrl?: string;
   consumerLocation: string;
   consumerJoined: string;
   consumerOrdersCount: string;
+  reviewedByPro?: boolean;
   serviceTitle: string;
   serviceCategory: string;
   serviceSubtitle: string;

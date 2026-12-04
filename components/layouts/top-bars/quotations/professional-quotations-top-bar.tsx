@@ -98,7 +98,7 @@ export interface ProfessionalQuotationDetailTopBarProps {
 
 export function ProfessionalQuotationDetailTopBar({
   status,
-  orderCode = "ORD-5521",
+  orderCode = "ORD-2026-001",
   onBackToQuotations,
   onViewHistory,
   onCancelQuote,

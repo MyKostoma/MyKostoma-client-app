@@ -1,5 +1,6 @@
 import type {
   EarningsChartPoint,
+  EarningsPeriod,
   EarningsTransactionItem,
   ProfessionalActiveRequest,
   ProfessionalPendingQuotation,
@@ -31,6 +32,8 @@ export interface EarningsSummaryCardProps {
   weeklyEarnings: EarningsChartPoint[];
   transactions: EarningsTransactionItem[];
   onWithdrawFunds: () => void;
+  period?: EarningsPeriod;
+  onPeriodChange?: (period: EarningsPeriod) => void;
 }
 
 export interface PendingQuotationsTableProps {

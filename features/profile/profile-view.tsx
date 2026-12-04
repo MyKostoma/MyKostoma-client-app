@@ -61,6 +61,9 @@ function ProfessionalProfileViewContent({
     setIsMessagingOpen,
     messageText,
     setMessageText,
+    messageAttachments,
+    handleAttachMessageFiles,
+    handleRemoveMessageAttachment,
     servicesSearchQuery,
     setServicesSearchQuery,
     filteredServices,
@@ -97,6 +100,7 @@ function ProfessionalProfileViewContent({
     handleEditPhotoClick,
     handleShareProfileClick,
     handleTogglePreviewAsClient,
+    handleToggleAvailability,
     handleOpenPortfolioItem,
     handleOpenAddProjectModal,
     handleCreatePortfolioProject,
@@ -217,6 +221,9 @@ function ProfessionalProfileViewContent({
         onToggleMessaging={handleToggleMessaging}
         messageText={messageText}
         onMessageTextChange={setMessageText}
+        messageAttachments={messageAttachments}
+        onAttachFiles={handleAttachMessageFiles}
+        onRemoveAttachment={handleRemoveMessageAttachment}
         onSendMessage={handleSendMessage}
         onEditProfileClick={handleEditProfileClick}
         onEditPhotoClick={handleEditPhotoClick}
@@ -224,6 +231,7 @@ function ProfessionalProfileViewContent({
         onTogglePreviewAsClient={
           isOwnerRole ? handleTogglePreviewAsClient : undefined
         }
+        onToggleAvailability={isOwner ? handleToggleAvailability : undefined}
       />
 
       {!isMessagingOpen && (
@@ -243,7 +251,6 @@ function ProfessionalProfileViewContent({
               <CompanyIdentitySection
                 profile={profile}
                 companyDetails={companyDetails}
-                onSocialClick={handleSocialClick}
               />
             ) : (
               <div className="space-y-10 sm:space-y-12">

@@ -274,6 +274,9 @@ export interface ProTransactionFiltersState {
   month: string;
   type: string;
   status: string;
+  minAmount?: string;
+  maxAmount?: string;
+  paymentMethod?: string;
 }
 
 export interface ProBankAccountFormValues {
@@ -305,6 +308,8 @@ export interface ProWalletTransactionsHistoryProps {
   summary: ProWalletSummary;
   transactions: ProWalletTransactionItem[];
   filters: ProTransactionFiltersState;
+  moreFiltersOpen?: boolean;
+  activeExtraFiltersCount?: number;
   monthOptions: SelectOption[];
   typeOptions: SelectOption[];
   statusOptions: SelectOption[];
@@ -317,6 +322,10 @@ export interface ProWalletTransactionsHistoryProps {
   onMonthChange: (value: string) => void;
   onTypeChange: (value: string) => void;
   onStatusChange: (value: string) => void;
+  onMinAmountChange?: (value: string) => void;
+  onMaxAmountChange?: (value: string) => void;
+  onPaymentMethodChange?: (value: string) => void;
+  onResetFilters?: () => void;
   onMoreFilters: () => void;
   onExportCsv: () => void;
   onSelectTransaction: (transaction: ProWalletTransactionItem) => void;

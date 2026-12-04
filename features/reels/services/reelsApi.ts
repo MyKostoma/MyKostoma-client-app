@@ -9,6 +9,10 @@ import {
   selectUserRole,
 } from "@/store/slices/authSlice";
 import { selectActivePerspective } from "@/store/slices/uiSlice";
+import {
+  selectConsumerProfile,
+  selectOwnProfessionalProfile,
+} from "@/store/slices/profileSlice";
 import { openOrCreateConversationLocal } from "@/store/slices/messagesSlice";
 import {
   selectFollowedProIds,
@@ -90,8 +94,24 @@ export function useReelsHubService() {
   const [playingReelId, setPlayingReelId] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState(true);
   const [reportTarget, setReportTarget] = useState<ReelItem | null>(null);
-  const [previewManagedReel, setPreviewManagedReel] =
-    useState<ManagedReelItem | null>(null);
+  const [previewManagedReelId, setPreviewManagedReelId] = useState<
+    string | null
+  >(null);
+
+  const previewManagedReel = useMemo(
+    () =>
+      previewManagedReelId
+        ? (myReels.find((r) => r.id === previewManagedReelId) ?? null)
+        : null,
+    [myReels, previewManagedReelId]
+  );
+
+  const setPreviewManagedReel = useCallback(
+    (reel: ManagedReelItem | null) => {
+      setPreviewManagedReelId(reel ? reel.id : null);
+    },
+    []
+  );
 
   const prevViewParamRef = useRef<string | null>(viewParam);
   const prevIsProfessionalRef = useRef<boolean>(isProfessional);
@@ -379,7 +399,7 @@ export function useManageReelService(reelId: string) {
   const effectiveRole = userRole || activePerspective || "consumer";
   const isProfessional = effectiveRole === "professional";
 
-  const reel = storedReel ?? DEFAULT_MY_REELS[0];
+  const reel = storedReel ?? null;
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
@@ -391,12 +411,12 @@ export function useManageReelService(reelId: string) {
   const [deleteReelMutation] = useDeleteReelMutation();
 
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying || reel?.videoUrl) return;
     const timer = window.setInterval(() => {
       setProgressPercent((prev) => (prev >= 100 ? 0 : prev + 2));
     }, 350);
     return () => window.clearInterval(timer);
-  }, [isPlaying]);
+  }, [isPlaying, reel?.videoUrl]);
 
   const handleBack = useCallback(() => {
     router.push("/reels?view=my-reels");
@@ -411,18 +431,19 @@ export function useManageReelService(reelId: string) {
       status: ReelVisibility;
       audioLabel: string;
     }) => {
+      dispatch(updateManagedReelLocal(payload));
       try {
         await updateReelMutation(payload).unwrap();
       } catch {
-        // Fallback persists locally
+        // Optimistic local state already updated
       }
-      dispatch(updateManagedReelLocal(payload));
       toast.success("Reel changes saved!");
     },
     [dispatch, updateReelMutation]
   );
 
   const handleShareLink = useCallback(async () => {
+    if (!reel) return;
     const shareUrl =
       typeof window !== "undefined"
         ? `${window.location.origin}/reels/creator/${encodeURIComponent(reel.creatorId)}`
@@ -435,18 +456,19 @@ export function useManageReelService(reelId: string) {
     } catch {
       toast.success("Share link copied!");
     }
-  }, [reel.creatorId, reel.title]);
+  }, [reel]);
 
   const handleConfirmDelete = useCallback(async () => {
+    if (!reel) return;
+    dispatch(deleteManagedReelLocal({ reelId: reel.id }));
     try {
       await deleteReelMutation(reel.id).unwrap();
     } catch {
-      // Fallback persists locally
+      // Optimistic local state already updated
     }
-    dispatch(deleteManagedReelLocal({ reelId: reel.id }));
     toast.success(`"${reel.title}" was deleted.`);
     router.push("/reels?view=my-reels");
-  }, [deleteReelMutation, dispatch, reel.id, reel.title, router]);
+  }, [deleteReelMutation, dispatch, reel, router]);
 
   return {
     isProfessional,
@@ -475,6 +497,7 @@ export function useUploadReelService() {
   const userRole = useAppSelector(selectUserRole);
   const activePerspective = useAppSelector(selectActivePerspective);
   const currentUser = useAppSelector(selectCurrentUser);
+  const ownProfile = useAppSelector(selectOwnProfessionalProfile);
 
   const effectiveRole = userRole || activePerspective || "consumer";
   const isProfessional = effectiveRole === "professional";
@@ -488,6 +511,8 @@ export function useUploadReelService() {
   const [caption, setCaption] = useState("");
   const [hashtags, setHashtags] = useState("");
   const [visibility, setVisibility] = useState<ReelVisibility>("public");
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [detectedDurationSeconds, setDetectedDurationSeconds] = useState(42);
   const [selectedCoverUrl, setSelectedCoverUrl] = useState<string>(
     REEL_COVER_PRESETS[0]
   );
@@ -639,15 +664,27 @@ export function useUploadReelService() {
           }
 
           const now = new Date();
+          const scheduledFormatted =
+            visibility === "scheduled" && scheduledAt
+              ? formatReelDate(new Date(scheduledAt))
+              : undefined;
+          const uploadedAtLabel =
+            visibility === "draft"
+              ? `Draft saved ${formatReelDate(now)}`
+              : visibility === "scheduled"
+                ? `Scheduled ${scheduledFormatted || formatReelDate(now)}`
+                : formatReelDate(now);
+
           const newReel: ManagedReelItem = {
             id: `my-reel-${Date.now()}`,
             creatorId: "alex-rivera",
             creatorName: currentUser?.fullName || "Alex Rivera",
-            creatorRole: "UI/UX DESIGNER & CONTENT CREATOR",
+            creatorRole:
+              ownProfile?.roleTitle || "UI/UX DESIGNER & CONTENT CREATOR",
             creatorAvatarUrl:
               currentUser?.avatarUrl ||
               DEFAULT_REEL_CREATORS[0].avatarUrl,
-            creatorVerified: true,
+            creatorVerified: currentUser?.verified !== false,
             title: resolvedTitle,
             caption:
               caption.trim() ||
@@ -656,17 +693,27 @@ export function useUploadReelService() {
               parsedHashtags.length > 0 ? parsedHashtags : ["#mykostoma"],
             thumbnailUrl: effectiveCover,
             videoUrl: videoPreviewUrl || undefined,
-            durationSeconds: 42,
+            durationSeconds: detectedDurationSeconds,
             likesCount: 0,
-            viewsCount: 1,
+            viewsCount: 0,
             commentsCount: 0,
             audioLabel: "Original Audio",
-            uploadedAtLabel: formatReelDate(now),
-            createdAtISO: now.toISOString().slice(0, 10),
+            uploadedAtLabel,
+            createdAtISO:
+              visibility === "scheduled" && scheduledAt
+                ? scheduledAt.slice(0, 10)
+                : now.toISOString().slice(0, 10),
             status: visibility,
-            viewsTrendLabel: "Just uploaded",
-            engagementRateLabel: "Collecting metrics",
-            commentsTodayLabel: "0 today",
+            viewsTrendLabel:
+              visibility === "draft"
+                ? "Draft preview"
+                : visibility === "scheduled"
+                  ? `Goes live ${scheduledFormatted || "soon"}`
+                  : "Just uploaded",
+            engagementRateLabel:
+              visibility === "public" ? "Collecting metrics" : "Not published",
+            commentsTodayLabel:
+              visibility === "scheduled" ? "Scheduled" : "0 comments",
             fileName: fileName || "reel_upload.mp4",
           };
 
@@ -690,9 +737,13 @@ export function useUploadReelService() {
       clearUploadTimer,
       currentUser?.avatarUrl,
       currentUser?.fullName,
+      ownProfile?.roleTitle,
+      currentUser?.verified,
+      detectedDurationSeconds,
       dispatch,
       fileName,
       hashtags,
+      scheduledAt,
       selectedCoverUrl,
       title,
       uploadReelMutation,
@@ -710,11 +761,15 @@ export function useUploadReelService() {
       setTitleError("Please enter a title for your reel.");
       return;
     }
+    if (visibility === "scheduled" && !scheduledAt) {
+      toast.error("Please select a publish date and time for scheduled upload.");
+      return;
+    }
 
     setTitleError(undefined);
     setFileError(undefined);
     beginUploadProgress(true);
-  }, [beginUploadProgress, fileName, title]);
+  }, [beginUploadProgress, fileName, scheduledAt, title, visibility]);
 
   const handleCancelUpload = useCallback(() => {
     clearUploadTimer();
@@ -778,6 +833,9 @@ export function useUploadReelService() {
     setHashtags,
     visibility,
     setVisibility,
+    scheduledAt,
+    setScheduledAt,
+    setDetectedDurationSeconds,
     coverOptions,
     selectedCoverUrl,
     setSelectedCoverUrl,

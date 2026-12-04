@@ -24,8 +24,10 @@ export interface QuotationsState {
   filters: QuotationFiltersState;
   comparedIds: string[];
   proItems: ProfessionalQuotationItem[];
+  proArchivedIds: string[];
   proActiveTab: ProfessionalQuotationTabFilter;
   proSearchQuery: string;
+  proFilters: QuotationFiltersState;
   proCurrentPage: number;
 }
 
@@ -36,8 +38,10 @@ const initialState: QuotationsState = {
   filters: DEFAULT_QUOTATION_FILTERS,
   comparedIds: ["QT-8821-B", "QT-8821-D"],
   proItems: DEFAULT_PROFESSIONAL_QUOTATIONS,
+  proArchivedIds: [],
   proActiveTab: "all",
   proSearchQuery: "",
+  proFilters: DEFAULT_QUOTATION_FILTERS,
   proCurrentPage: 1,
 };
 
@@ -308,9 +312,58 @@ const quotationsSlice = createSlice({
     setProQuotationsPage: (state, action: PayloadAction<number>) => {
       state.proCurrentPage = action.payload;
     },
+    setProQuotationFilters: (
+      state,
+      action: PayloadAction<QuotationFiltersState>
+    ) => {
+      state.proFilters = action.payload;
+      state.proCurrentPage = 1;
+    },
+    resetProQuotationFilters: (state) => {
+      state.proFilters = DEFAULT_QUOTATION_FILTERS;
+      state.proCurrentPage = 1;
+    },
+    addProQuotationLocal: (
+      state,
+      action: PayloadAction<ProfessionalQuotationItem>
+    ) => {
+      const incoming = action.payload;
+      const existingIdx = state.proItems.findIndex(
+        (q) =>
+          (incoming.requestId &&
+            q.requestId?.toLowerCase() === incoming.requestId.toLowerCase()) ||
+          q.id.toLowerCase() === incoming.id.toLowerCase() ||
+          q.code.toLowerCase() === incoming.code.toLowerCase()
+      );
+      if (existingIdx >= 0) {
+        state.proItems[existingIdx] = incoming;
+      } else {
+        state.proItems.unshift(incoming);
+      }
+      state.proArchivedIds = state.proArchivedIds.filter(
+        (id) =>
+          id.toLowerCase() !== incoming.id.toLowerCase() &&
+          id.toLowerCase() !== incoming.code.toLowerCase()
+      );
+    },
+    withdrawProQuotationByRequestIdLocal: (
+      state,
+      action: PayloadAction<string>
+    ) => {
+      const normalized = action.payload.toLowerCase();
+      state.proItems = state.proItems.filter(
+        (q) =>
+          q.requestId?.toLowerCase() !== normalized &&
+          q.id.toLowerCase() !== `qt-${normalized}`
+      );
+    },
     setProQuotationStatusLocal: (
       state,
-      action: PayloadAction<{ id: string; status: ProfessionalQuotationStatus }>
+      action: PayloadAction<{
+        id: string;
+        status: ProfessionalQuotationStatus;
+        cancelledByPro?: boolean;
+      }>
     ) => {
       const item = state.proItems.find(
         (q) =>
@@ -319,6 +372,17 @@ const quotationsSlice = createSlice({
       );
       if (item) {
         item.status = action.payload.status;
+        item.cancelledByPro = action.payload.cancelledByPro;
+        if (action.payload.cancelledByPro) {
+          item.rejectedDateLabel = new Date().toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          });
+          item.rejectionReason = "Withdrawn / Cancelled by you";
+          item.consumerRejectionNote =
+            "You cancelled this quotation before the client accepted it.";
+        }
       }
     },
     updateProQuotationLocal: (
@@ -342,12 +406,26 @@ const quotationsSlice = createSlice({
       const lCost = parseNum(action.payload.values.logisticsCost);
       const total = sFee + mCost + lCost;
 
+      const parsedDate = action.payload.values.validityPeriod
+        ? new Date(action.payload.values.validityPeriod)
+        : null;
+      const validUntilFormatted =
+        parsedDate && !Number.isNaN(parsedDate.getTime())
+          ? parsedDate.toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            })
+          : item.validUntilLabel;
+
       item.previousMaterialsCost = item.materialsCost;
       item.serviceFee = sFee;
       item.materialsCost = mCost;
       item.logisticsCost = lCost;
       item.duration = action.payload.values.estimatedDuration;
+      item.serviceFeeLabel = `Service Fee (Est. ${action.payload.values.estimatedDuration})`;
       item.validityDateInput = action.payload.values.validityPeriod;
+      item.validUntilLabel = validUntilFormatted;
       item.professionalNote = action.payload.values.updatedNote;
       item.price = `₦${total.toLocaleString("en-NG")}`;
       item.totalAmountFormatted = `₦${total.toLocaleString("en-NG", {
@@ -375,11 +453,14 @@ const quotationsSlice = createSlice({
       });
     },
     archiveProQuotationLocal: (state, action: PayloadAction<string>) => {
+      const target = action.payload.toLowerCase();
       state.proItems = state.proItems.filter(
         (q) =>
-          q.id.toLowerCase() !== action.payload.toLowerCase() &&
-          q.code.toLowerCase() !== action.payload.toLowerCase()
+          q.id.toLowerCase() !== target && q.code.toLowerCase() !== target
       );
+      if (!state.proArchivedIds.some((id) => id.toLowerCase() === target)) {
+        state.proArchivedIds.push(action.payload);
+      }
     },
   },
 });
@@ -398,6 +479,10 @@ export const {
   setProQuotationsActiveTab,
   setProQuotationsSearchQuery,
   setProQuotationsPage,
+  setProQuotationFilters,
+  resetProQuotationFilters,
+  addProQuotationLocal,
+  withdrawProQuotationByRequestIdLocal,
   setProQuotationStatusLocal,
   updateProQuotationLocal,
   archiveProQuotationLocal,
@@ -414,10 +499,14 @@ export const selectComparedQuotationIds = (state: RootState) =>
   state.quotations.comparedIds;
 export const selectAllProQuotations = (state: RootState) =>
   state.quotations.proItems;
+export const selectProArchivedQuotationIds = (state: RootState) =>
+  state.quotations.proArchivedIds;
 export const selectProQuotationsActiveTab = (state: RootState) =>
   state.quotations.proActiveTab;
 export const selectProQuotationsSearchQuery = (state: RootState) =>
   state.quotations.proSearchQuery;
+export const selectProQuotationFilters = (state: RootState) =>
+  state.quotations.proFilters;
 export const selectProQuotationsPage = (state: RootState) =>
   state.quotations.proCurrentPage;
 

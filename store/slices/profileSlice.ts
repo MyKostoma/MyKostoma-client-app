@@ -12,6 +12,7 @@ import type {
   ConsumerAddressFormValues,
   ConsumerEditProfileFormValues,
   EditProfileFormValues,
+  PendingContactUpdateRecord,
   RequestContactUpdatePayload,
   SubmitReviewPayload,
 } from "@/features/profile/types";
@@ -33,15 +34,20 @@ export interface ProfileSliceState {
   helpfulReviewIds: string[];
   customReviewsByProfileId: Record<string, ProfileReviewItem[]>;
   responsesByReviewId: Record<string, ProfileResponseOverride>;
+  pendingContactUpdate: PendingContactUpdateRecord | null;
 }
 
 const initialState: ProfileSliceState = {
-  ownProfile: MOCK_PROFESSIONAL_PROFILES["elena-rodriguez"],
+  ownProfile: {
+    ...MOCK_PROFESSIONAL_PROFILES["elena-rodriguez"],
+    isAvailableForWork: true,
+  },
   ownCompanyProfile: DEFAULT_COMPANY_PROFILE,
   consumerProfile: DEFAULT_CONSUMER_PROFILE,
   helpfulReviewIds: [],
   customReviewsByProfileId: {},
   responsesByReviewId: {},
+  pendingContactUpdate: null,
 };
 
 const profileSlice = createSlice({
@@ -85,8 +91,19 @@ const profileSlice = createSlice({
       state,
       action: PayloadAction<EditProfileFormValues>
     ) => {
-      const { fullName, category, location, bio, skills, avatarUrl } =
-        action.payload;
+      const {
+        fullName,
+        category,
+        location,
+        bio,
+        skills,
+        avatarUrl,
+        teamStrength,
+        websiteUrl,
+        instagramUrl,
+        linkedinUrl,
+        facebookUrl,
+      } = action.payload;
 
       const initials =
         fullName
@@ -95,6 +112,11 @@ const profileSlice = createSlice({
           .slice(0, 2)
           .map((word) => word[0]?.toUpperCase() ?? "")
           .join("") || "CO";
+
+      const primaryArea = location.split(",")[0]?.trim() || location;
+      const stateLabel =
+        location.split(",")[1]?.trim()?.toUpperCase() ||
+        primaryArea.toUpperCase();
 
       state.ownCompanyProfile = {
         ...state.ownCompanyProfile,
@@ -109,9 +131,42 @@ const profileSlice = createSlice({
           ? {
               ...state.ownCompanyProfile.companyDetails,
               logoMonogram: initials,
+              hqLabel: `HQ: ${primaryArea.toUpperCase()}`,
+              activeCoverageLabel: `ACTIVE COVERAGE: ${stateLabel}`,
+              teamStrength:
+                teamStrength?.trim() ||
+                state.ownCompanyProfile.companyDetails.teamStrength,
+              socialLinks: {
+                ...state.ownCompanyProfile.companyDetails.socialLinks,
+                website: websiteUrl?.trim() || undefined,
+                instagram: instagramUrl?.trim() || undefined,
+                linkedin: linkedinUrl?.trim() || undefined,
+                facebook: facebookUrl?.trim() || undefined,
+              },
             }
           : undefined,
       };
+    },
+    toggleOwnAvailabilityLocal: (
+      state,
+      action: PayloadAction<{ mode?: "individual" | "company" }>
+    ) => {
+      if (action.payload.mode === "company") {
+        if (state.ownCompanyProfile.companyDetails) {
+          state.ownCompanyProfile.companyDetails.isCurrentlyOpen =
+            !state.ownCompanyProfile.companyDetails.isCurrentlyOpen;
+        }
+      } else {
+        state.ownProfile.isAvailableForWork = !(
+          state.ownProfile.isAvailableForWork ?? true
+        );
+      }
+    },
+    setPendingContactUpdateLocal: (
+      state,
+      action: PayloadAction<PendingContactUpdateRecord>
+    ) => {
+      state.pendingContactUpdate = action.payload;
     },
     updateOwnCompanyPhotoLocal: (
       state,
@@ -366,6 +421,8 @@ export const {
   updateOwnProfilePhotoLocal,
   updateOwnCompanyProfileLocal,
   updateOwnCompanyPhotoLocal,
+  toggleOwnAvailabilityLocal,
+  setPendingContactUpdateLocal,
   updateConsumerProfileLocal,
   updateConsumerPhotoLocal,
   saveConsumerAddressLocal,
@@ -395,6 +452,8 @@ export const selectCustomReviewsByProfileId = (state: RootState) =>
   state.profile.customReviewsByProfileId;
 export const selectResponsesByReviewId = (state: RootState) =>
   state.profile.responsesByReviewId;
+export const selectPendingContactUpdate = (state: RootState) =>
+  state.profile.pendingContactUpdate;
 
 export const profileApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({

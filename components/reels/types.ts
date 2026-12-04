@@ -74,6 +74,7 @@ export interface ReelFeedCardProps {
   reel: ReelItem;
   isLiked: boolean;
   isFollowing: boolean;
+  isOwnReel?: boolean;
   isPlaying: boolean;
   isMuted: boolean;
   isReported?: boolean;
@@ -126,6 +127,7 @@ export interface ReelUploadFormProps {
   caption: string;
   hashtags: string;
   visibility: ReelVisibility;
+  scheduledAt?: string;
   coverOptions: readonly string[];
   selectedCoverUrl: string;
   titleError?: string;
@@ -137,6 +139,8 @@ export interface ReelUploadFormProps {
   onCaptionChange: (value: string) => void;
   onHashtagsChange: (value: string) => void;
   onVisibilityChange: (value: ReelVisibility) => void;
+  onScheduledAtChange?: (value: string) => void;
+  onDurationDetected?: (seconds: number) => void;
   onSelectCover: (url: string) => void;
   onCustomCoverSelect: (file: File) => void;
   onCancel: () => void;
@@ -153,6 +157,8 @@ export interface ReelUploadSuccessProps {
   title: string;
   thumbnailUrl: string;
   followersCountLabel: string;
+  visibility?: ReelVisibility;
+  scheduledLabel?: string;
   onViewReel: () => void;
   onDone: () => void;
   onSharePlatform: (platform: string) => void;

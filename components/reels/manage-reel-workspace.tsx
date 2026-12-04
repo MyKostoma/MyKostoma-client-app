@@ -104,7 +104,14 @@ export function ManageReelWorkspace({
               />
             )}
 
-            <div className="pointer-events-none absolute inset-0 bg-black/25" />
+            <div
+              className={cn(
+                "pointer-events-none absolute inset-0 transition-opacity duration-200",
+                isPlaying
+                  ? "bg-gradient-to-b from-black/30 via-transparent to-black/50"
+                  : "bg-black/30"
+              )}
+            />
 
             <button
               type="button"
@@ -123,7 +130,10 @@ export function ManageReelWorkspace({
               type="button"
               onClick={onTogglePlay}
               aria-label={isPlaying ? "Pause video preview" : "Play video preview"}
-              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 text-primary-foreground cursor-pointer"
+              className={cn(
+                "absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 text-primary-foreground cursor-pointer transition-opacity duration-200",
+                isPlaying ? "opacity-0 group-hover:opacity-100" : "opacity-100"
+              )}
             >
               <span className="size-12 rounded-full bg-card/85 text-foreground flex items-center justify-center shadow-md transition-transform group-hover:scale-105">
                 {isPlaying ? (
@@ -132,21 +142,28 @@ export function ManageReelWorkspace({
                   <Play className="size-5 ml-0.5 fill-current" />
                 )}
               </span>
-              <span className="text-xs font-semibold opacity-90">
-                Video Playback Preview
+              <span className="text-xs font-semibold opacity-90 drop-shadow-xs">
+                {isPlaying ? "Pause Preview" : "Video Playback Preview"}
               </span>
             </button>
 
             {/* Bottom Scrubber */}
             <div
               onClick={handleProgressBarClick}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowRight") {
+                  onScrub(Math.min(100, progressPercent + 5));
+                } else if (e.key === "ArrowLeft") {
+                  onScrub(Math.max(0, progressPercent - 5));
+                }
+              }}
               role="slider"
               aria-label="Video playback progress"
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={progressPercent}
               tabIndex={0}
-              className="absolute inset-x-0 bottom-0 z-20 h-2 bg-border/40 cursor-pointer"
+              className="absolute inset-x-0 bottom-0 z-20 h-2.5 bg-border/40 cursor-pointer"
             >
               <div
                 className="h-full bg-primary transition-all duration-200"

@@ -16,7 +16,7 @@ export function ProQuotationDetailHired({
   quotation,
   onGoToOrder,
 }: ProQuotationDetailHiredProps) {
-  const orderCode = quotation.orderCode || "ORD-5521";
+  const orderCode = quotation.orderCode || "ORD-2026-001";
 
   return (
     <div className="space-y-6">
@@ -72,12 +72,12 @@ export function ProQuotationDetailHired({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 space-y-6">
           <div className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
-            <div className="px-6 py-4 border-b border-border flex items-center justify-between">
+            <div className="px-6 py-4 border-b border-border flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-[11px] font-bold uppercase tracking-wider text-foreground">
                 REQUEST CONTEXT
               </h2>
               <span className="text-[10px] font-medium text-muted-foreground">
-                Original Request ID: #REQ-882
+                Original Request ID: #{quotation.requestId || quotation.referenceCode || quotation.code}
               </span>
             </div>
 

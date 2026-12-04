@@ -2,15 +2,14 @@
 
 import {
   useCallback,
-  useEffect,
-  useState,
   useSyncExternalStore,
   type ComponentType,
 } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectUserRole } from "@/store/slices/authSlice";
 import {
-  toggleSidebar as toggleSidebarAction,
+  setSidebarOpen,
+  selectSidebarOpen,
   selectActivePerspective,
 } from "@/store/slices/uiSlice";
 import { ConsumerSidebar } from "./consumer-sidebar";
@@ -61,6 +60,7 @@ export function Sidebar({
   const dispatch = useAppDispatch();
   const storeUserRole = useAppSelector(selectUserRole);
   const activePerspective = useAppSelector(selectActivePerspective);
+  const storedSidebarOpen = useAppSelector(selectSidebarOpen);
 
   // Responsive default: expanded on xl (>= 1280px), collapsed on lg (1024px <= width < 1280px)
   const isXl = useSyncExternalStore(
@@ -69,33 +69,22 @@ export function Sidebar({
     getServerXlSnapshot
   );
 
-  // Explicit user manual override
-  const [userToggledOpen, setUserToggledOpen] = useState<boolean | null>(null);
-
-  // Reset explicit toggle state when screen crosses between lg and xl breakpoints
-  useEffect(() => {
-    setUserToggledOpen(null);
-  }, [isXl]);
-
   const effectiveIsOpen =
     isOpenProp !== undefined
       ? isOpenProp
-      : userToggledOpen !== null
-        ? userToggledOpen
-        : isXl;
+      : isXl
+        ? storedSidebarOpen
+        : storedSidebarOpen === false
+          ? false
+          : false;
 
   const handleToggle = useCallback(() => {
-    setUserToggledOpen((prev) => {
-      const current = prev !== null ? prev : isXl;
-      return !current;
-    });
-
     if (onToggleProp) {
       onToggleProp();
     } else {
-      dispatch(toggleSidebarAction());
+      dispatch(setSidebarOpen(!effectiveIsOpen));
     }
-  }, [onToggleProp, isXl, dispatch]);
+  }, [onToggleProp, dispatch, effectiveIsOpen]);
 
   const effectiveVariant =
     variant || storeUserRole || activePerspective || "consumer";

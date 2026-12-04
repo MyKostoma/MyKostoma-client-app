@@ -291,6 +291,8 @@ export function CompanyVerificationOverview({
         </Button>
       </div>
 
+      <VerificationWhyCard onLearnMore={onLearnMore} />
+
       <VerificationTrustFooter />
     </div>
   );

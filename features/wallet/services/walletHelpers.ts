@@ -335,6 +335,12 @@ export function filterProWalletTransactions(
   filters: ProTransactionFiltersState
 ): ProWalletTransactionItem[] {
   const q = filters.searchQuery.trim().toLowerCase();
+  const minVal = filters.minAmount?.trim()
+    ? Number(filters.minAmount.replace(/[^0-9.]/g, ""))
+    : 0;
+  const maxVal = filters.maxAmount?.trim()
+    ? Number(filters.maxAmount.replace(/[^0-9.]/g, ""))
+    : Infinity;
 
   return transactions.filter((tx) => {
     if (filters.month !== "all" && tx.monthKey !== filters.month) {
@@ -346,6 +352,22 @@ export function filterProWalletTransactions(
     }
 
     if (filters.status !== "all" && tx.status !== filters.status) {
+      return false;
+    }
+
+    if (
+      filters.paymentMethod &&
+      filters.paymentMethod !== "all" &&
+      !tx.paymentMethod.toLowerCase().includes(filters.paymentMethod.toLowerCase())
+    ) {
+      return false;
+    }
+
+    if (Number.isFinite(minVal) && minVal > 0 && tx.amount < minVal) {
+      return false;
+    }
+
+    if (Number.isFinite(maxVal) && maxVal > 0 && tx.amount > maxVal) {
       return false;
     }
 

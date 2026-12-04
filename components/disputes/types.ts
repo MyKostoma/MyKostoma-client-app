@@ -96,6 +96,7 @@ export interface DisputesTabsProps {
 }
 
 export interface DisputesToolbarProps {
+  activeTab?: DisputeTabKey;
   searchQuery: string;
   statusFilter: "all" | DisputeStatus;
   dateRangeFilter: DisputeDateRangeFilter;

@@ -7,10 +7,23 @@ import { Checkbox, SearchInput, Select } from "@/components/ui/form-fields";
 import type {
   DisputeDateRangeFilter,
   DisputeStatus,
+  DisputeTabKey,
   DisputesToolbarProps,
 } from "./types";
 
-const STATUS_OPTIONS = [
+const ACTIVE_STATUS_OPTIONS = [
+  { value: "all", label: "All Active Statuses" },
+  { value: "open", label: "Open" },
+  { value: "under-review", label: "Under Review" },
+];
+
+const RESOLVED_STATUS_OPTIONS = [
+  { value: "all", label: "All Resolved Statuses" },
+  { value: "resolved", label: "Resolved" },
+  { value: "archived", label: "Archived" },
+];
+
+const ALL_STATUS_OPTIONS = [
   { value: "all", label: "All Statuses" },
   { value: "open", label: "Open" },
   { value: "under-review", label: "Under Review" },
@@ -25,6 +38,7 @@ const DATE_RANGE_OPTIONS = [
 ];
 
 export function DisputesToolbar({
+  activeTab,
   searchQuery,
   statusFilter,
   dateRangeFilter,
@@ -38,6 +52,12 @@ export function DisputesToolbar({
   onExportCsv,
 }: DisputesToolbarProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const statusOptions =
+    activeTab === "active"
+      ? ACTIVE_STATUS_OPTIONS
+      : activeTab === "resolved"
+        ? RESOLVED_STATUS_OPTIONS
+        : ALL_STATUS_OPTIONS;
 
   return (
     <div className="space-y-3">
@@ -94,7 +114,7 @@ export function DisputesToolbar({
                 onChange={(val) =>
                   onStatusFilterChange(val as "all" | DisputeStatus)
                 }
-                options={STATUS_OPTIONS}
+                options={statusOptions}
               />
             </div>
 
@@ -111,13 +131,15 @@ export function DisputesToolbar({
               />
             </div>
 
-            <div className="flex items-center sm:pb-2.5">
-              <Checkbox
-                checked={includeArchived}
-                onCheckedChange={onIncludeArchivedChange}
-                label="Include archived disputes"
-              />
-            </div>
+            {activeTab !== "active" && (
+              <div className="flex items-center sm:pb-2.5">
+                <Checkbox
+                  checked={includeArchived}
+                  onCheckedChange={onIncludeArchivedChange}
+                  label="Include archived disputes"
+                />
+              </div>
+            )}
           </div>
 
           {hasActiveFilters && (

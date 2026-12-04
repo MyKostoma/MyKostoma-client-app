@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { selectUserRole } from "@/store/slices/authSlice";
+import { selectUserRole, updateUser } from "@/store/slices/authSlice";
 import { selectActivePerspective } from "@/store/slices/uiSlice";
+import { openOrCreateConversationLocal } from "@/store/slices/messagesSlice";
 import {
   selectFollowedProIds,
   toggleFollowedProfessional,
@@ -35,9 +36,12 @@ import {
   selectHelpfulReviewIds,
   selectOwnCompanyProfile,
   selectOwnProfessionalProfile,
+  selectPendingContactUpdate,
   selectResponsesByReviewId,
   setDefaultConsumerAddressLocal,
+  setPendingContactUpdateLocal,
   toggleConsumerSavedProLocal,
+  toggleOwnAvailabilityLocal,
   toggleReviewHelpfulLocal,
   updateConsumerPhotoLocal,
   updateConsumerProfileLocal,
@@ -244,6 +248,9 @@ export function useProfileService(options?: {
   const [isMessagingOpen, setIsMessagingOpen] =
     useState<boolean>(initialMessagingOpen);
   const [messageText, setMessageText] = useState<string>("");
+  const [messageAttachments, setMessageAttachments] = useState<
+    { name: string; sizeLabel: string; url: string; mimeType: string }[]
+  >([]);
 
   const [servicesSearchQuery, setServicesSearchQuery] = useState("");
   const [portfolioCategory, setPortfolioCategory] = useState("All Projects");
@@ -363,7 +370,7 @@ export function useProfileService(options?: {
   const handleServiceAction = useCallback(
     (service: ProfileServiceItem) => {
       if (isOwner) {
-        router.push("/shop");
+        router.push(`/shop/service/${encodeURIComponent(service.id)}`);
         return;
       }
       setMessageText(buildServiceInquiryPrefill(profile.name, service));
@@ -373,32 +380,99 @@ export function useProfileService(options?: {
     [isOwner, profile.name, router]
   );
 
-  const handleManageService = useCallback(() => {
-    router.push("/shop");
-  }, [router]);
+  const handleManageService = useCallback(
+    (service?: ProfileServiceItem) => {
+      if (service?.id) {
+        router.push(`/shop/service/${encodeURIComponent(service.id)}/edit`);
+      } else {
+        router.push("/shop");
+      }
+    },
+    [router]
+  );
 
   const handleAddNewService = useCallback(() => {
     router.push("/shop/new");
   }, [router]);
 
+  const handleAttachMessageFiles = useCallback((files: FileList) => {
+    Array.from(files).forEach((file) => {
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error(`${file.name} exceeds 5MB limit.`);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const url = typeof reader.result === "string" ? reader.result : "";
+        if (!url) return;
+        const sizeLabel =
+          file.size < 1024 * 1024
+            ? `${Math.max(1, Math.round(file.size / 1024))} KB`
+            : `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
+        setMessageAttachments((prev) => [
+          ...prev,
+          {
+            name: file.name,
+            sizeLabel,
+            url,
+            mimeType: file.type || "application/octet-stream",
+          },
+        ]);
+      };
+      reader.readAsDataURL(file);
+    });
+  }, []);
+
+  const handleRemoveMessageAttachment = useCallback((index: number) => {
+    setMessageAttachments((prev) => prev.filter((_, idx) => idx !== index));
+  }, []);
+
   const handleSendMessage = useCallback(async () => {
     const trimmed = messageText.trim();
-    if (!trimmed) {
-      toast.error("Please enter a message before sending.");
+    if (!trimmed && messageAttachments.length === 0) {
+      toast.error("Please enter a message or attach a file before sending.");
       return;
     }
     try {
       await sendInquiryMutation({
         recipientId: profile.id,
-        message: trimmed,
+        message: trimmed || `Shared ${messageAttachments.length} attachment(s)`,
       }).unwrap();
     } catch {
       // Fallback simulated success
     }
-    toast.success(`Message sent to ${profile.name}!`);
+    const attachmentSummary =
+      messageAttachments.length > 0
+        ? `\n[Attachments: ${messageAttachments.map((a) => a.name).join(", ")}]`
+        : "";
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: profile.id,
+        participantName: profile.name,
+        participantRole: profile.roleTitle || "Service Professional",
+        participantLocation: profile.location,
+        participantVerified: true,
+        avatarUrl: profile.avatarUrl,
+        initialMessage: `${trimmed}${attachmentSummary}`.trim(),
+      })
+    );
+    toast.success(`Conversation started with ${profile.name}!`);
     setMessageText("");
+    setMessageAttachments([]);
     setIsMessagingOpen(false);
-  }, [messageText, profile.id, profile.name, sendInquiryMutation]);
+    router.push("/messages");
+  }, [
+    dispatch,
+    messageAttachments,
+    messageText,
+    profile.avatarUrl,
+    profile.id,
+    profile.location,
+    profile.name,
+    profile.roleTitle,
+    router,
+    sendInquiryMutation,
+  ]);
 
   const handleEditProfileClick = useCallback(() => {
     router.push(
@@ -434,6 +508,31 @@ export function useProfileService(options?: {
     setIsPreviewingAsClient((prev) => !prev);
     setIsMessagingOpen(false);
   }, []);
+
+  const handleToggleAvailability = useCallback(() => {
+    dispatch(
+      toggleOwnAvailabilityLocal({
+        mode: isCompanyProfile ? "company" : "individual",
+      })
+    );
+    const nextState = isCompanyProfile
+      ? !(companyDetails?.isCurrentlyOpen ?? true)
+      : !(profile.isAvailableForWork ?? true);
+    toast.success(
+      isCompanyProfile
+        ? nextState
+          ? "Company status set to Open Now."
+          : "Company status set to Closed."
+        : nextState
+        ? "Status set to Available for Work."
+        : "Status set to Unavailable."
+    );
+  }, [
+    companyDetails?.isCurrentlyOpen,
+    dispatch,
+    isCompanyProfile,
+    profile.isAvailableForWork,
+  ]);
 
   const handleOpenPortfolioItem = useCallback(
     (item: ProfilePortfolioItem) => {
@@ -588,6 +687,9 @@ export function useProfileService(options?: {
     setIsMessagingOpen,
     messageText,
     setMessageText,
+    messageAttachments,
+    handleAttachMessageFiles,
+    handleRemoveMessageAttachment,
     servicesSearchQuery,
     setServicesSearchQuery,
     filteredServices,
@@ -636,6 +738,7 @@ export function useProfileService(options?: {
     handleEditPhotoClick,
     handleShareProfileClick,
     handleTogglePreviewAsClient,
+    handleToggleAvailability,
     handleOpenPortfolioItem,
     handleOpenAddProjectModal,
     handleCreatePortfolioProject,
@@ -653,6 +756,7 @@ export function useEditProfileService(mode: ProfileEntityMode = "individual") {
   const dispatch = useAppDispatch();
   const ownProfile = useAppSelector(selectOwnProfessionalProfile);
   const ownCompanyProfile = useAppSelector(selectOwnCompanyProfile);
+  const pendingContactUpdate = useAppSelector(selectPendingContactUpdate);
   const activeSourceProfile =
     mode === "company" ? ownCompanyProfile : ownProfile;
 
@@ -676,6 +780,21 @@ export function useEditProfileService(mode: ProfileEntityMode = "individual") {
   );
   const [skillInput, setSkillInput] = useState("");
   const [avatarUrl, setAvatarUrl] = useState(activeSourceProfile.avatarUrl);
+  const [teamStrength, setTeamStrength] = useState(
+    activeSourceProfile.companyDetails?.teamStrength ?? ""
+  );
+  const [websiteUrl, setWebsiteUrl] = useState(
+    activeSourceProfile.companyDetails?.socialLinks?.website ?? ""
+  );
+  const [instagramUrl, setInstagramUrl] = useState(
+    activeSourceProfile.companyDetails?.socialLinks?.instagram ?? ""
+  );
+  const [linkedinUrl, setLinkedinUrl] = useState(
+    activeSourceProfile.companyDetails?.socialLinks?.linkedin ?? ""
+  );
+  const [facebookUrl, setFacebookUrl] = useState(
+    activeSourceProfile.companyDetails?.socialLinks?.facebook ?? ""
+  );
   const [showMapPicker, setShowMapPicker] = useState(false);
   const [contactModalOpen, setContactModalOpen] = useState(false);
 
@@ -744,9 +863,12 @@ export function useEditProfileService(mode: ProfileEntityMode = "individual") {
   }, []);
 
   const handleUploadPhotoClick = useCallback(() => {
-    router.push(
-      mode === "company" ? buildCompanyPhotoHref() : buildProfilePhotoHref()
-    );
+    const baseHref =
+      mode === "company" ? buildCompanyPhotoHref() : buildProfilePhotoHref();
+    const returnTo =
+      mode === "company" ? buildEditCompanyProfileHref() : buildEditProfileHref();
+    const sep = baseHref.includes("?") ? "&" : "?";
+    router.push(`${baseHref}${sep}returnTo=${encodeURIComponent(returnTo)}`);
   }, [mode, router]);
 
   const handleRemovePhoto = useCallback(() => {
@@ -795,6 +917,15 @@ export function useEditProfileService(mode: ProfileEntityMode = "individual") {
       bio: trimmedBio,
       skills,
       avatarUrl,
+      ...(mode === "company"
+        ? {
+            teamStrength: teamStrength.trim(),
+            websiteUrl: websiteUrl.trim(),
+            instagramUrl: instagramUrl.trim(),
+            linkedinUrl: linkedinUrl.trim(),
+            facebookUrl: facebookUrl.trim(),
+          }
+        : {}),
     };
 
     try {
@@ -811,6 +942,18 @@ export function useEditProfileService(mode: ProfileEntityMode = "individual") {
           ? updateOwnCompanyProfileLocal(payload)
           : updateOwnProfileLocal(payload)
       );
+      if (mode === "individual") {
+        const parts = trimmedName.split(/\s+/);
+        dispatch(
+          updateUser({
+            fullName: trimmedName,
+            firstName: parts[0] || trimmedName,
+            lastName: parts.slice(1).join(" "),
+            avatarUrl,
+            category,
+          })
+        );
+      }
       setIsSavingLocal(false);
     }
 
@@ -827,13 +970,18 @@ export function useEditProfileService(mode: ProfileEntityMode = "individual") {
     bio,
     category,
     dispatch,
+    facebookUrl,
     fullName,
+    instagramUrl,
+    linkedinUrl,
     location,
     mode,
     router,
     skills,
+    teamStrength,
     updateCompanyMutation,
     updateMutation,
+    websiteUrl,
   ]);
 
   const handleSubmitContactUpdate = useCallback(
@@ -843,12 +991,31 @@ export function useEditProfileService(mode: ProfileEntityMode = "individual") {
       } catch {
         // Fallback mock submission
       }
+      dispatch(
+        setPendingContactUpdateLocal({
+          email: payload.email,
+          phone: payload.phone,
+          reason: payload.reason,
+          submittedAt: new Date().toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          }),
+          status: "pending",
+        })
+      );
       toast.success(
         "Your contact information update request has been submitted for verification."
       );
     },
-    [requestContactMutation]
+    [dispatch, requestContactMutation]
   );
+
+  const pendingContactUpdateSummary = pendingContactUpdate
+    ? [pendingContactUpdate.email, pendingContactUpdate.phone]
+        .filter(Boolean)
+        .join(" • ")
+    : undefined;
 
   return {
     fullName,
@@ -863,6 +1030,17 @@ export function useEditProfileService(mode: ProfileEntityMode = "individual") {
     skillInput,
     setSkillInput,
     avatarUrl,
+    teamStrength,
+    setTeamStrength,
+    websiteUrl,
+    setWebsiteUrl,
+    instagramUrl,
+    setInstagramUrl,
+    linkedinUrl,
+    setLinkedinUrl,
+    facebookUrl,
+    setFacebookUrl,
+    pendingContactUpdateSummary,
     showMapPicker,
     setShowMapPicker,
     contactModalOpen,
@@ -884,6 +1062,8 @@ export function useEditProfileService(mode: ProfileEntityMode = "individual") {
 
 export function useProfilePhotoService(mode: ProfileEntityMode = "individual") {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const returnToParam = searchParams.get("returnTo");
   const dispatch = useAppDispatch();
   const ownProfile = useAppSelector(selectOwnProfessionalProfile);
   const ownCompanyProfile = useAppSelector(selectOwnCompanyProfile);
@@ -960,11 +1140,16 @@ export function useProfilePhotoService(mode: ProfileEntityMode = "individual") {
     setIsRemoved(true);
   }, []);
 
+  const fallbackReturnHref =
+    returnToParam && returnToParam.startsWith("/profile")
+      ? returnToParam
+      : mode === "company"
+      ? buildCompanyProfileHref()
+      : buildProfileHref();
+
   const handleCancel = useCallback(() => {
-    router.push(
-      mode === "company" ? buildCompanyProfileHref() : buildProfileHref()
-    );
-  }, [mode, router]);
+    router.push(fallbackReturnHref);
+  }, [fallbackReturnHref, router]);
 
   const handleSubmit = useCallback(async () => {
     const nextAvatarUrl = isRemoved ? "" : (pendingDataUrl ?? previewUrl);
@@ -987,6 +1172,7 @@ export function useProfilePhotoService(mode: ProfileEntityMode = "individual") {
         dispatch(updateConsumerPhotoLocal({ avatarUrl: nextAvatarUrl }));
       } else {
         dispatch(updateOwnProfilePhotoLocal({ avatarUrl: nextAvatarUrl }));
+        dispatch(updateUser({ avatarUrl: nextAvatarUrl }));
       }
       setIsSavingLocal(false);
     }
@@ -1000,11 +1186,10 @@ export function useProfilePhotoService(mode: ProfileEntityMode = "individual") {
           ? "Company logo updated!"
           : "Profile photo updated!"
     );
-    router.push(
-      mode === "company" ? buildCompanyProfileHref() : buildProfileHref()
-    );
+    router.push(fallbackReturnHref);
   }, [
     dispatch,
+    fallbackReturnHref,
     isRemoved,
     mode,
     pendingDataUrl,

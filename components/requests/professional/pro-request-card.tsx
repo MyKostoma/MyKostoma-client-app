@@ -34,6 +34,18 @@ export function ProRequestCard({
               Quote Submitted
             </span>
           )}
+          {request.availabilityState === "permission-error" && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-warning-bg text-warning text-[10px] font-bold uppercase tracking-wider">
+              <span className="size-1.5 rounded-full bg-warning" />
+              Verification Required
+            </span>
+          )}
+          {request.availabilityState === "unavailable" && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary text-muted-foreground text-[10px] font-bold uppercase tracking-wider">
+              <span className="size-1.5 rounded-full bg-muted-foreground" />
+              Closed
+            </span>
+          )}
         </div>
 
         <div className="space-y-1.5">

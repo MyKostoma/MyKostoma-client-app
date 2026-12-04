@@ -1,9 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import {
   AlertTriangle,
-  ChevronDown,
   FileText,
   Lock,
   MessageSquare,
@@ -13,9 +12,9 @@ import {
   Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/form-fields";
 import { FallbackImage } from "@/components/ui/fallback-image";
 import { PRO_DISPUTE_REASON_OPTIONS } from "@/features/orders/data";
-import { cn } from "@/lib/utils";
 import type {
   ProfessionalOrderDisputeFormValues,
   ProfessionalOrderItem,
@@ -25,12 +24,13 @@ export interface ProOrderDisputeFormProps {
   order: ProfessionalOrderItem;
   values: ProfessionalOrderDisputeFormValues;
   onChange: (values: ProfessionalOrderDisputeFormValues) => void;
-  onAddEvidence: (fileName: string) => void;
+  onAddEvidence: (file: File) => void;
   onRemoveEvidence: (fileName: string) => void;
   onCancel: () => void;
   onSubmit: () => void;
   onMessageConsumer: () => void;
   onContactSupport: () => void;
+  onOpenPolicy?: () => void;
 }
 
 export function ProOrderDisputeForm({
@@ -43,10 +43,14 @@ export function ProOrderDisputeForm({
   onSubmit,
   onMessageConsumer,
   onContactSupport,
+  onOpenPolicy,
 }: ProOrderDisputeFormProps) {
-  const [dropdownOpen, setDropdownOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const firstName = order.consumerName.split(" ")[0] || order.consumerName;
+  const reasonOptions = PRO_DISPUTE_REASON_OPTIONS.map((opt) => ({
+    label: opt,
+    value: opt,
+  }));
 
   return (
     <div className=" mx-auto space-y-6">
@@ -81,59 +85,21 @@ export function ProOrderDisputeForm({
 
           <div className="rounded-2xl border border-border bg-card p-6 sm:p-7 shadow-2xs space-y-6">
             <div className="space-y-2">
-              <label className="block text-xs font-bold text-foreground">
+              <label
+                htmlFor="pro-dispute-reason"
+                className="block text-xs font-bold text-foreground"
+              >
                 Reason for Dispute
               </label>
 
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setDropdownOpen((prev) => !prev)}
-                  className={cn(
-                    "w-full h-11 px-4 rounded-xl border border-border bg-secondary/30 text-left text-xs sm:text-sm flex items-center justify-between gap-2 transition-all cursor-pointer",
-                    dropdownOpen && "border-primary ring-2 ring-primary/20"
-                  )}
-                >
-                  <span
-                    className={
-                      values.reason
-                        ? "font-medium text-foreground"
-                        : "text-muted-foreground"
-                    }
-                  >
-                    {values.reason || "Select a reason..."}
-                  </span>
-                  <ChevronDown
-                    className={cn(
-                      "size-4 text-muted-foreground transition-transform",
-                      dropdownOpen && "rotate-180"
-                    )}
-                  />
-                </button>
-
-                {dropdownOpen && (
-                  <div className="mt-1.5 rounded-xl border border-border bg-card shadow-md divide-y divide-border/60 overflow-hidden z-20">
-                    {PRO_DISPUTE_REASON_OPTIONS.map((option) => (
-                      <button
-                        key={option}
-                        type="button"
-                        onClick={() => {
-                          onChange({ ...values, reason: option });
-                          setDropdownOpen(false);
-                        }}
-                        className={cn(
-                          "w-full text-left px-4 py-3 text-xs sm:text-sm transition-colors cursor-pointer",
-                          values.reason === option
-                            ? "bg-accent text-primary font-semibold"
-                            : "text-foreground hover:bg-secondary/50"
-                        )}
-                      >
-                        {option}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <Select
+                id="pro-dispute-reason"
+                value={values.reason}
+                placeholder="Select a reason..."
+                options={reasonOptions}
+                onChange={(reason) => onChange({ ...values, reason })}
+                className="h-11 rounded-xl bg-secondary/30"
+              />
             </div>
 
             <div className="space-y-2">
@@ -167,12 +133,14 @@ export function ProOrderDisputeForm({
               <input
                 ref={fileInputRef}
                 type="file"
+                accept=".pdf,.jpg,.jpeg,.png,.webp,.zip"
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) {
-                    onAddEvidence(file.name);
+                    onAddEvidence(file);
                   }
+                  e.target.value = "";
                 }}
               />
 
@@ -301,7 +269,7 @@ export function ProOrderDisputeForm({
 
             <button
               type="button"
-              onClick={onContactSupport}
+              onClick={onOpenPolicy ?? onContactSupport}
               className="inline-flex items-center gap-1.5 text-xs font-bold text-background underline underline-offset-4 hover:opacity-80 transition-opacity cursor-pointer"
             >
               <span>Learn more about Arbitration</span>

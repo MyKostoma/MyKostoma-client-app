@@ -99,6 +99,7 @@ export function DisputesView() {
 
         {hasAnyDisputesInStore && (
           <DisputesToolbar
+            activeTab={activeTab}
             searchQuery={searchQuery}
             statusFilter={statusFilter}
             dateRangeFilter={dateRangeFilter}

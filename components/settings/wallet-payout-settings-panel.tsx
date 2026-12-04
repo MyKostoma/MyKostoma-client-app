@@ -208,14 +208,20 @@ export function WalletPayoutSettingsPanel({
                         <button
                           type="button"
                           role="menuitem"
+                          disabled={bankAccounts.length <= 1}
                           onClick={() => {
+                            if (bankAccounts.length <= 1) return;
                             setOpenMenuId(null);
                             onDeleteMethod(account.id);
                           }}
-                          className="w-full px-3.5 py-2 text-left text-xs font-medium text-error hover:bg-error-bg/60 flex items-center gap-2 cursor-pointer"
+                          className="w-full px-3.5 py-2 text-left text-xs font-medium text-error hover:bg-error-bg/60 disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
                         >
                           <Trash2 className="size-3.5" />
-                          <span>Remove Account</span>
+                          <span>
+                            {bankAccounts.length <= 1
+                              ? "Keep Primary Account"
+                              : "Remove Account"}
+                          </span>
                         </button>
                       </div>
                     )}
@@ -262,7 +268,12 @@ export function WalletPayoutSettingsPanel({
                           {trx.dateFormatted}
                         </td>
                         <td className="py-3.5 px-4 font-semibold text-foreground min-w-44">
-                          {trx.title}
+                          <Link
+                            href={`/wallet/transactions/${encodeURIComponent(trx.id)}`}
+                            className="hover:text-primary transition-colors"
+                          >
+                            {trx.title}
+                          </Link>
                         </td>
                         <td
                           className={cn(

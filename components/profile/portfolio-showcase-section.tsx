@@ -70,7 +70,7 @@ export function PortfolioShowcaseSection({
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 select-none"
             />
 
-            <div className="absolute inset-x-0 bottom-0 p-4 bg-linear-to-t from-black/75 via-black/35 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+            <div className="absolute inset-x-0 bottom-0 p-4 bg-linear-to-t from-black/75 via-black/35 to-transparent opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
               <p className="text-[10px] font-bold uppercase tracking-wider text-primary-foreground/80">
                 {item.category}
               </p>

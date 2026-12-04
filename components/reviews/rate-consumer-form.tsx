@@ -96,7 +96,7 @@ export function RateConsumerForm({
                       className={cn(
                         "size-9 sm:size-10 transition-colors",
                         filled
-                          ? "text-foreground fill-foreground"
+                          ? "text-warning fill-warning"
                           : "text-border fill-border"
                       )}
                     />

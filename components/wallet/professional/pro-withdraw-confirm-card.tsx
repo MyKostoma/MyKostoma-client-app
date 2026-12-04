@@ -21,10 +21,11 @@ export function ProWithdrawConfirmCard({
 }: ProWithdrawConfirmCardProps) {
   const [otpCode, setOtpCode] = useState("");
   const [otpError, setOtpError] = useState<string | null>(null);
+  const isOtpComplete = /^\d{6}$/.test(otpCode);
 
   const handleConfirmClick = () => {
-    if (require2FA && otpCode.trim().length < 6) {
-      setOtpError("Enter the 6-digit 2FA verification code to authorize this payout.");
+    if (require2FA && !isOtpComplete) {
+      setOtpError("Enter a valid 6-digit numeric 2FA code to authorize this payout.");
       return;
     }
     setOtpError(null);
@@ -120,7 +121,7 @@ export function ProWithdrawConfirmCard({
                 length={6}
                 value={otpCode}
                 onChange={(val) => {
-                  setOtpCode(val);
+                  setOtpCode(val.replace(/\D/g, "").slice(0, 6));
                   setOtpError(null);
                 }}
               />
@@ -138,7 +139,7 @@ export function ProWithdrawConfirmCard({
             size="lg"
             loading={isSubmitting}
             loadingText="Processing..."
-            disabled={require2FA && otpCode.length < 6}
+            disabled={require2FA && !isOtpComplete}
             onClick={handleConfirmClick}
             className="w-full h-12 rounded-xl text-xs sm:text-sm font-bold shadow-xs"
           >

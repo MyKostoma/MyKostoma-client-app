@@ -219,9 +219,14 @@ export function ProPayoutSettingsSections({
 
                   <button
                     type="button"
-                    aria-label={`Remove ${account.bankName}`}
+                    disabled={bankAccounts.length <= 1}
+                    aria-label={
+                      bankAccounts.length <= 1
+                        ? `Keep ${account.bankName} (at least one payout account required)`
+                        : `Remove ${account.bankName}`
+                    }
                     onClick={() => onRequestDeleteBankAccount(account)}
-                    className="size-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-error hover:bg-error-bg/50 transition-colors cursor-pointer"
+                    className="size-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-error hover:bg-error-bg/50 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
                     <Trash2 className="size-4" />
                   </button>

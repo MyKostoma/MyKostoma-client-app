@@ -26,6 +26,9 @@ export function UploadReelView() {
     setHashtags,
     visibility,
     setVisibility,
+    scheduledAt,
+    setScheduledAt,
+    setDetectedDurationSeconds,
     coverOptions,
     selectedCoverUrl,
     setSelectedCoverUrl,
@@ -79,6 +82,7 @@ export function UploadReelView() {
                 caption={caption}
                 hashtags={hashtags}
                 visibility={visibility}
+                scheduledAt={scheduledAt}
                 coverOptions={coverOptions}
                 selectedCoverUrl={selectedCoverUrl}
                 titleError={titleError}
@@ -90,6 +94,8 @@ export function UploadReelView() {
                 onCaptionChange={setCaption}
                 onHashtagsChange={setHashtags}
                 onVisibilityChange={setVisibility}
+                onScheduledAtChange={setScheduledAt}
+                onDurationDetected={setDetectedDurationSeconds}
                 onSelectCover={setSelectedCoverUrl}
                 onCustomCoverSelect={handleCustomCoverSelect}
                 onCancel={handleBack}
@@ -110,6 +116,12 @@ export function UploadReelView() {
                 title={createdReel?.title || title || "Morning Workflow"}
                 thumbnailUrl={createdReel?.thumbnailUrl || selectedCoverUrl}
                 followersCountLabel={followersCountLabel}
+                visibility={createdReel?.status ?? visibility}
+                scheduledLabel={
+                  createdReel?.status === "scheduled"
+                    ? createdReel.uploadedAtLabel
+                    : undefined
+                }
                 onViewReel={handleViewUploadedReel}
                 onDone={handleBack}
                 onSharePlatform={handleShareUploadedPlatform}

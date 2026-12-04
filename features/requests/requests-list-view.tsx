@@ -119,10 +119,12 @@ export function ProfessionalRequestsListView() {
     draftFilters,
     setDraftFilters,
     filteredRequests,
+    paginatedRequests,
     savedIds,
     currentPage,
     totalPages,
     handleApplyFilters,
+    handleToggleSavedOnly,
     handleResetFilters,
     handlePageChange,
     handleViewDetails,
@@ -145,16 +147,20 @@ export function ProfessionalRequestsListView() {
       <div className="mx-auto space-y-6">
         <ProRequestsFilterBar
           filters={draftFilters}
+          savedCount={savedIds.length}
           onChange={setDraftFilters}
           onApply={handleApplyFilters}
           onReset={handleResetFilters}
+          onToggleSavedOnly={handleToggleSavedOnly}
           onLearnMoreVerification={handleLearnMoreVerification}
         />
 
         {filteredRequests.length === 0 ? (
           <div className="rounded-2xl border border-border bg-card p-12 text-center space-y-3">
             <p className="text-xs sm:text-sm text-muted-foreground">
-              No open requests match your selected filters.
+              {draftFilters.savedOnly
+                ? "You have not saved any requests yet."
+                : "No open requests match your selected filters."}
             </p>
             <Button
               type="button"
@@ -168,7 +174,7 @@ export function ProfessionalRequestsListView() {
           </div>
         ) : (
           <div className="space-y-4">
-            {filteredRequests.map((req) => (
+            {paginatedRequests.map((req) => (
               <ProRequestCard
                 key={req.id}
                 request={req}
@@ -180,38 +186,40 @@ export function ProfessionalRequestsListView() {
           </div>
         )}
 
-        <div className="pt-2 flex justify-center">
-          <Pagination className="justify-center">
-            <PaginationContent>
-              <PaginationItem>
-                <PaginationPrevious
-                  disabled={currentPage <= 1}
-                  onClick={() => handlePageChange(Math.max(1, currentPage - 1))}
-                />
-              </PaginationItem>
-              {Array.from({ length: totalPages }, (_, idx) => idx + 1).map(
-                (page) => (
-                  <PaginationItem key={page}>
-                    <PaginationLink
-                      isActive={currentPage === page}
-                      onClick={() => handlePageChange(page)}
-                    >
-                      {page}
-                    </PaginationLink>
-                  </PaginationItem>
-                )
-              )}
-              <PaginationItem>
-                <PaginationNext
-                  disabled={currentPage >= totalPages}
-                  onClick={() =>
-                    handlePageChange(Math.min(totalPages, currentPage + 1))
-                  }
-                />
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
-        </div>
+        {filteredRequests.length > 0 && totalPages > 1 && (
+          <div className="pt-2 flex justify-center">
+            <Pagination className="justify-center">
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationPrevious
+                    disabled={currentPage <= 1}
+                    onClick={() => handlePageChange(Math.max(1, currentPage - 1))}
+                  />
+                </PaginationItem>
+                {Array.from({ length: totalPages }, (_, idx) => idx + 1).map(
+                  (page) => (
+                    <PaginationItem key={page}>
+                      <PaginationLink
+                        isActive={currentPage === page}
+                        onClick={() => handlePageChange(page)}
+                      >
+                        {page}
+                      </PaginationLink>
+                    </PaginationItem>
+                  )
+                )}
+                <PaginationItem>
+                  <PaginationNext
+                    disabled={currentPage >= totalPages}
+                    onClick={() =>
+                      handlePageChange(Math.min(totalPages, currentPage + 1))
+                    }
+                  />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          </div>
+        )}
       </div>
     </>
   );

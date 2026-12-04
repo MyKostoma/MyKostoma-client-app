@@ -105,7 +105,7 @@ export function QuotationsFilterTabs<T extends string = QuotationTabFilter>({
                 "relative text-xs font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer shrink-0 select-none",
                 "px-3.5 py-2 rounded-xl sm:rounded-none sm:py-0 sm:px-1 sm:pb-3.5",
                 isActive
-                  ? "bg-primary text-white font-bold shadow-xs sm:bg-transparent sm:text-primary sm:shadow-none"
+                  ? "bg-primary text-primary-foreground font-bold shadow-xs sm:bg-transparent sm:text-primary sm:shadow-none"
                   : "text-muted-foreground hover:text-foreground hover:bg-secondary/60 sm:hover:bg-transparent"
               )}
             >

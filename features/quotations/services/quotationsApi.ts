@@ -1,26 +1,31 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { selectCurrentUser } from "@/store/slices/authSlice";
 import {
   acceptQuotationItem,
   archiveProQuotationLocal,
   clearComparedQuotations,
   rejectQuotationItem,
   requestQuotationRevisionLocal,
+  resetProQuotationFilters,
   resetQuotationFilters,
   restoreQuotationItem,
   selectAllProQuotations,
   selectAllQuotations,
   selectComparedQuotationIds,
+  selectProArchivedQuotationIds,
+  selectProQuotationFilters,
   selectProQuotationsActiveTab,
   selectProQuotationsPage,
   selectProQuotationsSearchQuery,
   selectQuotationFilters,
   selectQuotationsActiveTab,
   selectQuotationsSearchQuery,
+  setProQuotationFilters,
   setProQuotationStatusLocal,
   setProQuotationsActiveTab,
   setProQuotationsPage,
@@ -67,14 +72,20 @@ import type {
 import {
   INITIAL_REVISION_FORM_VALUES,
   buildOrderFromQuotation,
+  buildReceiptFromProQuotation,
   buildReceiptFromQuotation,
   calculateUpdatedQuoteTotal,
+  computeProQuotationHistoricalKpis,
+  computeProQuotationOverviewKpis,
+  countActiveProQuotationFilters,
   countActiveQuotationFilters,
+  DEFAULT_QUOTATION_FILTERS,
   filterProfessionalQuotations,
   filterQuotationsList,
   findProfessionalQuotationById,
   findQuotationById,
   formatNumberWithDecimals,
+  parseCurrencyNumber,
   resolveInitialCompareQuotes,
 } from "./quotationsHelpers";
 
@@ -580,28 +591,74 @@ export function useProfessionalQuotationsListService(
   const dispatch = useAppDispatch();
 
   const storeQuotations = useAppSelector(selectAllProQuotations);
+  const archivedIds = useAppSelector(selectProArchivedQuotationIds);
   const activeTab = useAppSelector(selectProQuotationsActiveTab);
   const searchQuery = useAppSelector(selectProQuotationsSearchQuery);
+  const filters = useAppSelector(selectProQuotationFilters);
   const currentPage = useAppSelector(selectProQuotationsPage);
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
 
   const { data: apiQuotations, isFetching } = useGetProfessionalQuotationsQuery(
     { tab: activeTab, search: searchQuery },
-    { skip: false }
+    { skip: true }
   );
 
-  const quotations =
-    initialQuotations ??
-    apiQuotations ??
-    storeQuotations ??
-    DEFAULT_PROFESSIONAL_QUOTATIONS;
+  const baseQuotations = useMemo(() => {
+    const raw =
+      initialQuotations ??
+      apiQuotations ??
+      storeQuotations ??
+      DEFAULT_PROFESSIONAL_QUOTATIONS;
+    return raw.filter(
+      (q) =>
+        !archivedIds.some(
+          (id) =>
+            id.toLowerCase() === q.id.toLowerCase() ||
+            id.toLowerCase() === q.code.toLowerCase()
+        )
+    );
+  }, [initialQuotations, apiQuotations, storeQuotations, archivedIds]);
+
+  const serviceOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(baseQuotations.map((q) => q.serviceRequested).filter(Boolean))
+      ),
+    [baseQuotations]
+  );
 
   const filteredQuotations = useMemo(
-    () => filterProfessionalQuotations(quotations, activeTab, searchQuery),
-    [quotations, activeTab, searchQuery]
+    () =>
+      filterProfessionalQuotations(
+        baseQuotations,
+        activeTab,
+        searchQuery,
+        filters
+      ),
+    [baseQuotations, activeTab, searchQuery, filters]
   );
 
-  const totalCount = 24;
-  const totalPages = 3;
+  const PAGE_SIZE = 5;
+  const totalCount = filteredQuotations.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+  const paginatedQuotations = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredQuotations.slice(start, start + PAGE_SIZE);
+  }, [filteredQuotations, safePage]);
+
+  const activeFiltersCount = useMemo(
+    () => countActiveProQuotationFilters(filters),
+    [filters]
+  );
+
+  const kpis = useMemo(
+    () =>
+      baseQuotations.length > 0
+        ? computeProQuotationOverviewKpis(baseQuotations)
+        : PRO_QUOTATIONS_OVERVIEW_KPIS,
+    [baseQuotations]
+  );
 
   const setActiveTab = (tab: ProfessionalQuotationTabFilter) => {
     dispatch(setProQuotationsActiveTab(tab));
@@ -615,8 +672,33 @@ export function useProfessionalQuotationsListService(
     dispatch(setProQuotationsPage(page));
   };
 
+  const handleUpdateFilters = (next: QuotationFiltersState) => {
+    dispatch(setProQuotationFilters(next));
+  };
+
+  const handleResetFilters = () => {
+    dispatch(resetProQuotationFilters());
+    toast.info("Quotation filters reset.");
+  };
+
   const handleViewQuote = (quote: ProfessionalQuotationItem) => {
     router.push(`/quotations/${encodeURIComponent(quote.id)}`);
+  };
+
+  const handleMessageClient = (quote: ProfessionalQuotationItem) => {
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: `consumer-${quote.consumerName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")}`,
+        participantName: quote.consumerName,
+        participantRole: "Client",
+        participantLocation: quote.location,
+        participantVerified: true,
+        contextTag: `Quotation #${quote.code}`,
+      })
+    );
+    router.push("/messages");
   };
 
   const handleCreateNewQuote = () => {
@@ -624,7 +706,7 @@ export function useProfessionalQuotationsListService(
   };
 
   const handleToggleFilters = () => {
-    toast.info("Filter options coming soon.");
+    setIsFilterOpen((prev) => !prev);
   };
 
   return {
@@ -632,14 +714,22 @@ export function useProfessionalQuotationsListService(
     setActiveTab,
     searchQuery,
     setSearchQuery,
-    currentPage,
+    filters,
+    serviceOptions,
+    activeFiltersCount,
+    isFilterOpen,
+    setIsFilterOpen,
+    handleUpdateFilters,
+    handleResetFilters,
+    currentPage: safePage,
     setCurrentPage,
     totalCount,
     totalPages,
-    filteredQuotations,
+    filteredQuotations: paginatedQuotations,
     isFetching,
-    kpis: PRO_QUOTATIONS_OVERVIEW_KPIS,
+    kpis,
     handleViewQuote,
+    handleMessageClient,
     handleCreateNewQuote,
     handleToggleFilters,
   };
@@ -650,35 +740,68 @@ export function useProfessionalQuotationDetailService(
 ) {
   const router = useRouter();
   const dispatch = useAppDispatch();
+  const currentUser = useAppSelector(selectCurrentUser);
   const storeQuotations = useAppSelector(selectAllProQuotations);
+  const archivedIds = useAppSelector(selectProArchivedQuotationIds);
 
-  const { data: apiQuotation } =
-    useGetProfessionalQuotationByIdQuery(quotationId);
+  const { data: apiQuotation } = useGetProfessionalQuotationByIdQuery(
+    quotationId,
+    { skip: true }
+  );
   const [cancelQuoteMutation] = useCancelProfessionalQuotationMutation();
   const [archiveQuoteMutation] = useArchiveProfessionalQuotationMutation();
 
-  const matchedQuote = useMemo<ProfessionalQuotationItem>(() => {
-    return (
+  const isArchived = archivedIds.some(
+    (id) => id.toLowerCase() === quotationId.toLowerCase()
+  );
+
+  const matchedQuote = useMemo<ProfessionalQuotationItem | null>(() => {
+    if (isArchived) return null;
+    const found =
       apiQuotation ??
       findProfessionalQuotationById(storeQuotations, quotationId) ??
       findProfessionalQuotationById(
         DEFAULT_PROFESSIONAL_QUOTATIONS,
         quotationId
-      ) ??
-      DEFAULT_PROFESSIONAL_QUOTATIONS[0]
-    );
-  }, [apiQuotation, storeQuotations, quotationId]);
+      );
+    return found ?? null;
+  }, [apiQuotation, isArchived, storeQuotations, quotationId]);
 
   const [statusOverride, setStatusOverride] =
     useState<ProfessionalQuotationStatus | null>(null);
+  const [isReceiptOpen, setIsReceiptOpen] = useState(false);
 
-  const effectiveStatus = statusOverride ?? matchedQuote.status;
+  useEffect(() => {
+    setStatusOverride(null);
+  }, [quotationId]);
+
+  const baseQuotation = matchedQuote ?? DEFAULT_PROFESSIONAL_QUOTATIONS[0];
+  const effectiveStatus = statusOverride ?? baseQuotation.status;
   const quotation: ProfessionalQuotationItem = useMemo(
     () => ({
-      ...matchedQuote,
+      ...baseQuotation,
       status: effectiveStatus,
     }),
-    [matchedQuote, effectiveStatus]
+    [baseQuotation, effectiveStatus]
+  );
+
+  const overviewKpis = useMemo(
+    () => computeProQuotationOverviewKpis(storeQuotations),
+    [storeQuotations]
+  );
+
+  const historicalKpis = useMemo(
+    () => computeProQuotationHistoricalKpis(storeQuotations),
+    [storeQuotations]
+  );
+
+  const receiptData: ReceiptDocumentData = useMemo(
+    () =>
+      buildReceiptFromProQuotation(
+        quotation,
+        currentUser?.fullName || "MyKostoma Professional"
+      ),
+    [currentUser?.fullName, quotation]
   );
 
   const handleBackToQuotations = () => {
@@ -697,10 +820,15 @@ export function useProfessionalQuotationDetailService(
     try {
       await cancelQuoteMutation({ id: quotation.id }).unwrap();
     } catch {
-      dispatch(
-        setProQuotationStatusLocal({ id: quotation.id, status: "rejected" })
-      );
+      // Fallback handled unconditionally below
     }
+    dispatch(
+      setProQuotationStatusLocal({
+        id: quotation.id,
+        status: "rejected",
+        cancelledByPro: true,
+      })
+    );
     setStatusOverride("rejected");
     toast.success(`Quotation #${quotation.code} has been cancelled.`);
   };
@@ -709,8 +837,9 @@ export function useProfessionalQuotationDetailService(
     try {
       await archiveQuoteMutation({ id: quotation.id }).unwrap();
     } catch {
-      dispatch(archiveProQuotationLocal(quotation.id));
+      // Fallback handled unconditionally below
     }
+    dispatch(archiveProQuotationLocal(quotation.id));
     toast.success(`Quotation #${quotation.code} archived.`);
     router.push("/quotations");
   };
@@ -720,15 +849,28 @@ export function useProfessionalQuotationDetailService(
   };
 
   const handleOpenChat = () => {
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: `consumer-${quotation.consumerName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")}`,
+        participantName: quotation.consumerName,
+        participantRole: "Client",
+        participantLocation: quotation.location,
+        participantVerified: true,
+        contextTag: `Quotation #${quotation.code}`,
+      })
+    );
     router.push("/messages");
   };
 
   const handleGoToOrder = () => {
-    router.push("/orders");
+    const orderCode = quotation.orderCode || "ORD-2026-001";
+    router.push(`/orders/${encodeURIComponent(orderCode)}`);
   };
 
   const handleDownloadReceipt = () => {
-    toast.success(`Downloading receipt for Quotation #${quotation.code}...`);
+    setIsReceiptOpen(true);
   };
 
   const handleViewReview = () => {
@@ -736,13 +878,33 @@ export function useProfessionalQuotationDetailService(
   };
 
   const handleContactSupport = () => {
-    toast.info("Opening support ticket for this completed service...");
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: "mykostoma-support",
+        participantHandle: "@mykostoma_support",
+        participantName: "MyKostoma Support",
+        participantRole: "Resolution & Billing Desk",
+        participantVerified: true,
+        contextTag: `Quotation #${quotation.code}`,
+      })
+    );
+    router.push("/messages");
   };
 
   return {
+    isArchivedOrMissing: matchedQuote === null,
     quotation,
-    overviewKpis: PRO_QUOTATIONS_OVERVIEW_KPIS,
-    historicalKpis: PRO_QUOTATIONS_HISTORICAL_KPIS,
+    overviewKpis:
+      storeQuotations.length > 0
+        ? overviewKpis
+        : PRO_QUOTATIONS_OVERVIEW_KPIS,
+    historicalKpis:
+      storeQuotations.length > 0
+        ? historicalKpis
+        : PRO_QUOTATIONS_HISTORICAL_KPIS,
+    receiptData,
+    isReceiptOpen,
+    setIsReceiptOpen,
     handleBackToQuotations,
     handleViewHistory,
     handleUpdateQuote,
@@ -774,17 +936,24 @@ export function useProfessionalUpdateQuoteService(quotationId = "QT-1024") {
     );
   }, [storeQuotations, quotationId]);
 
-  const [values, setValues] = useState<ProfessionalUpdateQuoteFormValues>(() => ({
-    serviceFee: formatNumberWithDecimals(quotation.serviceFee),
-    materialsCost: quotation.id === "QT-1024" ? "3500" : String(quotation.materialsCost),
-    logisticsCost: formatNumberWithDecimals(quotation.logisticsCost),
-    estimatedDuration: "4 Hours",
-    validityPeriod: quotation.validityDateInput || "2026-02-12",
-    updatedNote:
-      quotation.id === "QT-1024"
-        ? "Hi Sarah, as requested, I have removed the cost for cleaning agents since you have them available. Looking forward to the appointment!"
-        : quotation.professionalNote,
-  }));
+  const buildInitialUpdateValues = (
+    q: ProfessionalQuotationItem
+  ): ProfessionalUpdateQuoteFormValues => ({
+    serviceFee: formatNumberWithDecimals(q.serviceFee),
+    materialsCost: formatNumberWithDecimals(q.materialsCost),
+    logisticsCost: formatNumberWithDecimals(q.logisticsCost),
+    estimatedDuration: q.duration || "4 hours",
+    validityPeriod: q.validityDateInput || "2026-02-12",
+    updatedNote: q.professionalNote || "",
+  });
+
+  const [values, setValues] = useState<ProfessionalUpdateQuoteFormValues>(
+    () => buildInitialUpdateValues(quotation)
+  );
+
+  useEffect(() => {
+    setValues(buildInitialUpdateValues(quotation));
+  }, [quotation.id]);
 
   const calculatedTotal = useMemo(
     () => calculateUpdatedQuoteTotal(values),
@@ -801,11 +970,20 @@ export function useProfessionalUpdateQuoteService(quotationId = "QT-1024") {
   };
 
   const handleSubmitUpdate = async () => {
+    if (parseCurrencyNumber(values.serviceFee) <= 0 || calculatedTotal <= 0) {
+      toast.error("Please enter a valid positive Service Fee and Total Price.");
+      return;
+    }
+    if (!values.updatedNote.trim()) {
+      toast.error("Please include a brief note explaining your update.");
+      return;
+    }
     try {
       await updateMutation({ id: quotation.id, values }).unwrap();
     } catch {
-      dispatch(updateProQuotationLocal({ id: quotation.id, values }));
+      // Fallback handled unconditionally below
     }
+    dispatch(updateProQuotationLocal({ id: quotation.id, values }));
     toast.success(
       `Updated quotation #${quotation.code} submitted! The client has been notified.`
     );
@@ -828,6 +1006,8 @@ export function useProfessionalQuotationHistoryService(
 ) {
   const router = useRouter();
   const storeQuotations = useAppSelector(selectAllProQuotations);
+  const [selectedSnapshot, setSelectedSnapshot] =
+    useState<ProfessionalQuotationVersionItem | null>(null);
 
   const quotation = useMemo<ProfessionalQuotationItem>(() => {
     return (
@@ -849,15 +1029,40 @@ export function useProfessionalQuotationHistoryService(
       router.push(`/quotations/${encodeURIComponent(quotation.id)}`);
       return;
     }
-    toast.info(`Viewing snapshot for ${version.versionTitle} (${version.totalLabel})`);
+    setSelectedSnapshot(version);
   };
 
   const handleExportAuditLog = () => {
-    toast.success(`Exporting immutable audit log for #${quotation.code}...`);
+    const lines = [
+      `MyKostoma Quotation Audit Log — #${quotation.code}`,
+      `Title: ${quotation.title}`,
+      `Client: ${quotation.consumerName}`,
+      `Current Status: ${quotation.status.toUpperCase()}`,
+      `Current Total: ${quotation.totalAmountFormatted}`,
+      `Exported: ${new Date().toISOString()}`,
+      "",
+      "--- REVISION TIMELINE ---",
+      ...quotation.versions.map(
+        (v, idx) =>
+          `\n[${idx + 1}] ${v.versionTitle} (${v.badgeLabel})\nTimestamp: ${v.timestampLabel}\nTotal: ${v.totalLabel}\nSummary: ${v.changeSummaryTitle}\nNote: "${v.professionalNote}"`
+      ),
+    ].join("\n");
+    const blob = new Blob([lines], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `quotation-${quotation.code}-audit-log.txt`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success(`Exported audit log for #${quotation.code}.`);
   };
 
   return {
     quotation,
+    selectedSnapshot,
+    setSelectedSnapshot,
     handleBackToDetail,
     handleViewVersion,
     handleExportAuditLog,

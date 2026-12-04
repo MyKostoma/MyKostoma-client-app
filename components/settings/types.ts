@@ -139,12 +139,14 @@ export interface PasswordSettingsFormProps {
   newError?: string;
   confirmError?: string;
   isSaving?: boolean;
+  twoFactorEnabled?: boolean;
   onCurrentChange: (value: string) => void;
   onNewChange: (value: string) => void;
   onConfirmChange: (value: string) => void;
   onToggleShowCurrent: () => void;
   onToggleShowNew: () => void;
   onToggleShowConfirm: () => void;
+  onToggleTwoFactor?: (enabled: boolean) => void;
   onForgotPassword: () => void;
   onCancel: () => void;
   onSubmit: () => void;
@@ -152,6 +154,7 @@ export interface PasswordSettingsFormProps {
 
 export interface VerificationSettingsPanelProps {
   identityVerified: boolean;
+  identityStatus?: SettingsStepStatus;
   businessInfo: SettingsBusinessInfo;
   credentialsInfo: SettingsCredentialsInfo;
   completedSteps: number;

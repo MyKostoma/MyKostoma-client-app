@@ -19,6 +19,7 @@ import type {
 } from "@/components/disputes/types";
 import type { DisputeGuidelineSection } from "@/features/disputes/data";
 import type { ProPayoutSchedule } from "@/components/wallet/types";
+import type { ProShopProfile, ProShopServiceItem } from "@/components/shop/types";
 import type { ReceiptDocumentData } from "@/lib/receipt-export";
 import type {
   ConversationItem,
@@ -239,6 +240,7 @@ export interface ReelPlayerModalProps {
   activeIndex: number;
   likedReelIds: string[];
   followedCreatorIds: string[];
+  ownCreatorIds?: string[];
   onClose: () => void;
   onChangeIndex: (nextIndex: number) => void;
   onToggleLike: (reelId: string) => void;
@@ -386,6 +388,46 @@ export interface ChatContactInfoModalProps {
   onVideoCall?: () => void;
   onToggleMute?: () => void;
   onToggleBlock?: () => void;
+}
+
+export interface ServiceAnalyticsModalProps {
+  isOpen: boolean;
+  service: ProShopServiceItem | null;
+  onClose: () => void;
+}
+
+export interface EditShopProfileModalProps {
+  isOpen: boolean;
+  profile: ProShopProfile;
+  onClose: () => void;
+  onSaveProfile: (payload: {
+    shopName: string;
+    location: string;
+    responseTime: string;
+    aboutBio: string;
+  }) => void;
+}
+
+export interface ConsumerOrderProfileModalProps {
+  isOpen: boolean;
+  consumerName: string;
+  consumerAvatarUrl?: string;
+  consumerLocation: string;
+  consumerJoined: string;
+  consumerOrdersCount: string;
+  orderCode: string;
+  serviceTitle: string;
+  onClose: () => void;
+  onMessageConsumer: () => void;
+}
+
+export interface OrderPolicyInfoModalProps {
+  isOpen: boolean;
+  title: string;
+  subtitle?: string;
+  points: string[];
+  onClose: () => void;
+  onContactSupport?: () => void;
 }
 
 

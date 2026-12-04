@@ -13,6 +13,7 @@ export function WalletPayoutSettingsView() {
     bankAccounts,
     deletingAccount,
     setDeletingAccount,
+    handleRequestDeleteBankAccount,
     handleSelectSchedule,
     handleTogglePayoutAlerts,
     handleToggleRequire2FA,
@@ -41,7 +42,7 @@ export function WalletPayoutSettingsView() {
         onAddBankAccount={handleAddBankAccount}
         onSelectSchedule={handleSelectSchedule}
         onEditBankAccount={handleEditBankAccount}
-        onRequestDeleteBankAccount={setDeletingAccount}
+        onRequestDeleteBankAccount={handleRequestDeleteBankAccount}
         onSetPrimaryBankAccount={handleSetPrimaryBankAccount}
         onTogglePayoutAlerts={handleTogglePayoutAlerts}
         onToggleRequire2FA={handleToggleRequire2FA}

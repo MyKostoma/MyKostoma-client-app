@@ -1,5 +1,7 @@
 "use client";
 
+import { OrderPolicyInfoModal } from "@/components/modals/order-modals";
+
 import { WalletBalanceCards } from "@/components/wallet/wallet-balance-cards";
 import { WalletTransactionsTable } from "@/components/wallet/wallet-transactions-table";
 import { ProWalletBalanceSection } from "@/components/wallet/professional/pro-wallet-balance-section";
@@ -64,6 +66,8 @@ export function ProfessionalWalletOverviewView() {
     handleSelectTransaction,
     handleEditBankDetails,
     handleLearnMoreEscrow,
+    escrowPolicyOpen,
+    setEscrowPolicyOpen,
     handleHelpCenter,
   } = useProWalletOverviewService();
 
@@ -92,6 +96,23 @@ export function ProfessionalWalletOverviewView() {
           onLearnMoreEscrow={handleLearnMoreEscrow}
         />
       </div>
+
+      <OrderPolicyInfoModal
+        isOpen={escrowPolicyOpen}
+        title="How Escrow Protection Works"
+        subtitle="Funds remain secured until delivery milestones are verified."
+        points={[
+          "Client payments are funded into MyKostoma Escrow before work begins.",
+          "Pending earnings clear into your available wallet balance once the client approves delivery or the review window closes.",
+          "If a dispute is raised, funds stay protected in escrow while Support reviews project evidence.",
+          "Standard bank payouts settle according to your configured Payout Settings schedule.",
+        ]}
+        onClose={() => setEscrowPolicyOpen(false)}
+        onContactSupport={() => {
+          setEscrowPolicyOpen(false);
+          handleHelpCenter();
+        }}
+      />
     </>
   );
 }

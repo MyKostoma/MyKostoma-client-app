@@ -88,6 +88,7 @@ export interface ProfessionalRequestAttachment {
   fileName: string;
   fileSize: string;
   fileType: string;
+  url?: string;
 }
 
 export interface ProfessionalRequestClientInfo {
@@ -149,6 +150,8 @@ export interface ProfessionalRequestsFilterState {
   category: string;
   budgetRange: string;
   location: string;
+  searchQuery?: string;
+  savedOnly?: boolean;
 }
 
 export interface ProfessionalSubmitQuoteFormValues {

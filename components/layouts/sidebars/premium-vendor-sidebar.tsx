@@ -8,7 +8,9 @@ import {
   FileText,
   Store,
   Wallet,
-  Cog,
+  ShoppingBag,
+  Clapperboard,
+  MessageSquare,
   Star,
   Scale,
   IdCard,
@@ -27,6 +29,10 @@ import {
   logout,
   selectCurrentUser,
 } from "@/store/slices/authSlice";
+import {
+  selectUnreadMessagesCount,
+  selectUnreadNotificationsCount,
+} from "@/store/slices/uiSlice";
 import { clearAuthCookies } from "@/lib/cookies";
 import { baseApi } from "@/store/api/baseApi";
 import { SidebarTooltip, SidebarTooltipProvider } from "./sidebar-tooltip";
@@ -39,8 +45,10 @@ export const DEFAULT_PREMIUM_VENDOR_NAV_ITEMS: SidebarNavItem[] = [
   { id: "requests", label: "Requests", href: "/requests", icon: Search },
   { id: "quotations", label: "Quotations", href: "/quotations", icon: FileText },
   { id: "my-shop", label: "My Shop", href: "/shop", icon: Store },
-  { id: "orders", label: "Orders", href: "/orders", icon: Wallet },
-  { id: "wallet", label: "Wallet", href: "/wallet", icon: Cog },
+  { id: "orders", label: "Orders", href: "/orders", icon: ShoppingBag },
+  { id: "wallet", label: "Wallet", href: "/wallet", icon: Wallet },
+  { id: "reels", label: "Reels", href: "/reels", icon: Clapperboard },
+  { id: "messages", label: "Messages", href: "/messages", icon: MessageSquare },
   { id: "reviews", label: "Reviews", href: "/reviews", icon: Star },
   { id: "disputes", label: "Disputes", href: "/disputes", icon: Scale },
   { id: "verification", label: "Verification", href: "/verification", icon: IdCard },
@@ -64,7 +72,15 @@ export function PremiumVendorSidebar({
   const router = useRouter();
   const dispatch = useAppDispatch();
   const storeUser = useAppSelector(selectCurrentUser);
+  const unreadMessagesCount = useAppSelector(selectUnreadMessagesCount);
+  const unreadNotificationsCount = useAppSelector(selectUnreadNotificationsCount);
   const user = userProp !== undefined ? userProp : storeUser;
+  const isVerified = user?.verified !== false;
+  const resolvedItems = items.map((item) =>
+    item.id === "messages" && unreadMessagesCount > 0 && item.badge === undefined
+      ? { ...item, badge: unreadMessagesCount }
+      : item
+  );
 
   const vendorName =
     user?.fullName ||
@@ -158,21 +174,23 @@ export function PremiumVendorSidebar({
               <div className="px-4 pb-2 pt-1">
                 <Link
                   href="/profile/company"
-                  className="flex items-center gap-3 p-3 rounded-2xl bg-gradient-to-r from-[#D81B60] to-[#E91E63] text-white shadow-md hover:opacity-95 transition-opacity"
+                  className="flex items-center gap-3 p-3 rounded-2xl bg-primary text-primary-foreground shadow-md hover:opacity-95 transition-opacity"
                 >
-                  <div className="h-10 w-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                    <Briefcase className="h-5 w-5 text-white" />
+                  <div className="h-10 w-10 rounded-xl bg-primary-foreground/20 flex items-center justify-center shrink-0">
+                    <Briefcase className="h-5 w-5 text-primary-foreground" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1">
-                      <p className="text-sm font-bold text-white truncate leading-tight">
+                      <p className="text-sm font-bold text-primary-foreground truncate leading-tight">
                         {vendorName}
                       </p>
-                      <span className="shrink-0">
-                        <BadgeCheck className="h-3.5 w-3.5 text-blue-200 fill-blue-500" />
-                      </span>
+                      {isVerified && (
+                        <span className="shrink-0">
+                          <BadgeCheck className="h-3.5 w-3.5 text-primary-foreground" />
+                        </span>
+                      )}
                     </div>
-                    <p className="text-xs text-white/85 font-medium mt-0.5 truncate">
+                    <p className="text-xs text-primary-foreground/85 font-medium mt-0.5 truncate">
                       Premium Vendor
                     </p>
                   </div>
@@ -183,12 +201,14 @@ export function PremiumVendorSidebar({
                 {/* Collapsed Vendor Briefcase Badge with Blue Checkmark */}
                 <SidebarTooltip content={`${vendorName} (Premium Vendor)`} enabled={!isOpen}>
                   <Link href="/profile/company" className="relative cursor-pointer block">
-                    <div className="h-10 w-10 rounded-xl bg-gradient-to-r from-[#D81B60] to-[#E91E63] text-white flex items-center justify-center shadow-xs">
-                      <Briefcase className="h-5 w-5 text-white" />
+                    <div className="h-10 w-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-xs">
+                      <Briefcase className="h-5 w-5 text-primary-foreground" />
                     </div>
-                    <span className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-card flex items-center justify-center">
-                      <BadgeCheck className="h-3 w-3 text-blue-500 fill-blue-500" />
-                    </span>
+                    {isVerified && (
+                      <span className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-card flex items-center justify-center">
+                        <BadgeCheck className="h-3 w-3 text-info" />
+                      </span>
+                    )}
                   </Link>
                 </SidebarTooltip>
               </div>
@@ -202,7 +222,7 @@ export function PremiumVendorSidebar({
               !isOpen && "px-2"
             )}
           >
-            {items.map((item) => {
+            {resolvedItems.map((item) => {
               const Icon = item.icon;
               const active = isItemActive(item.href, item.id);
 
@@ -254,7 +274,7 @@ export function PremiumVendorSidebar({
                           "inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[10px] font-bold leading-3.5 shrink-0 transition-colors",
                           item.badgeVariant === "secondary"
                             ? "bg-secondary text-secondary-foreground"
-                            : "bg-primary text-white"
+                            : "bg-primary text-primary-foreground"
                         )}
                       >
                         {item.badge}
@@ -288,7 +308,14 @@ export function PremiumVendorSidebar({
                 )}
               >
                 <Bell className="h-5 w-5 shrink-0" />
-                {isOpen && <span className="truncate">Notifications</span>}
+                {isOpen && (
+                  <span className="truncate flex-1 text-left">Notifications</span>
+                )}
+                {isOpen && unreadNotificationsCount > 0 && (
+                  <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[10px] font-bold leading-3.5 shrink-0 bg-primary text-primary-foreground">
+                    {unreadNotificationsCount}
+                  </span>
+                )}
               </Link>
             </SidebarTooltip>
 
@@ -298,7 +325,9 @@ export function PremiumVendorSidebar({
                 href="/profile"
                 className={cn(
                   "w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer",
-                  isItemActive("/profile") || isItemActive("/admin/profile")
+                  pathname === "/profile" ||
+                    pathname === "/profile/edit" ||
+                    pathname === "/profile/photo"
                     ? "bg-primary/10 text-primary font-semibold"
                     : "text-muted-foreground hover:text-foreground hover:bg-secondary/60",
                   !isOpen && "justify-center px-0 py-2.5"

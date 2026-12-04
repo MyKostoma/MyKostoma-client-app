@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageSquare, Plus, SquarePen, Trash2 } from "lucide-react";
+import { Pause, Play, Plus, SquarePen, Trash2 } from "lucide-react";
 import { FallbackImage } from "@/components/ui/fallback-image";
 import { cn } from "@/lib/utils";
 import type { ProShopServiceItem } from "../types";
@@ -10,6 +10,7 @@ export interface ProShopServiceCardProps {
   onOpen: (service: ProShopServiceItem) => void;
   onEdit: (service: ProShopServiceItem) => void;
   onDelete: (service: ProShopServiceItem) => void;
+  onTogglePublish?: (service: ProShopServiceItem) => void;
 }
 
 export function ProShopServiceCard({
@@ -17,6 +18,7 @@ export function ProShopServiceCard({
   onOpen,
   onEdit,
   onDelete,
+  onTogglePublish,
 }: ProShopServiceCardProps) {
   const isActive = service.status === "active";
 
@@ -53,13 +55,27 @@ export function ProShopServiceCard({
               : "INACTIVE"}
         </span>
 
-        {isActive && (
-          <span
-            aria-hidden="true"
-            className="absolute top-3 right-3 size-7 rounded-lg bg-card/95 text-foreground flex items-center justify-center shadow-xs"
+        {onTogglePublish && (
+          <button
+            type="button"
+            aria-label={
+              isActive
+                ? `Unpublish ${service.title}`
+                : `Publish ${service.title}`
+            }
+            title={isActive ? "Unpublish service" : "Publish service"}
+            onClick={(e) => {
+              e.stopPropagation();
+              onTogglePublish(service);
+            }}
+            className="absolute top-3 right-3 size-8 rounded-lg bg-card/95 border border-border text-foreground hover:text-primary flex items-center justify-center shadow-xs transition-colors cursor-pointer"
           >
-            <MessageSquare className="size-3.5" />
-          </span>
+            {isActive ? (
+              <Pause className="size-3.5" />
+            ) : (
+              <Play className="size-3.5" />
+            )}
+          </button>
         )}
       </div>
 

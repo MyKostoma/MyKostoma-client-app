@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { PieChart, Store, Star, ChevronRight } from "lucide-react";
+import { Store, ShoppingBag, Star, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ProfessionalQuickStat } from "@/features/professional-dashboard/types";
 import type { ProfessionalQuickStatsProps } from "./types";
@@ -15,9 +15,9 @@ const VARIANT_ICON_STYLES: Record<ProfessionalQuickStat["variant"], string> = {
 function renderStatIcon(iconName: ProfessionalQuickStat["iconName"]) {
   switch (iconName) {
     case "shop":
-      return <PieChart className="size-5" />;
-    case "orders":
       return <Store className="size-5" />;
+    case "orders":
+      return <ShoppingBag className="size-5" />;
     case "reviews":
       return <Star className="size-5 fill-current" />;
   }

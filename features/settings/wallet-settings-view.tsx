@@ -2,6 +2,8 @@
 
 import { DashboardTopBarSlot } from "@/providers/dashboard-top-bar-context";
 import { SettingsTopBar } from "@/components/layouts/top-bars/settings/settings-top-bar";
+import { DeleteBankAccountModal } from "@/components/modals/delete-bank-account-modal";
+import { OrderPolicyInfoModal } from "@/components/modals/order-modals";
 import { EditPayoutScheduleModal } from "@/components/modals/settings-modals";
 import { SettingsProOnlyGate } from "@/components/settings/settings-pro-only-gate";
 import { SettingsShell } from "@/components/settings/settings-shell";
@@ -21,16 +23,22 @@ export function WalletSettingsView() {
     recentTransactions,
     scheduleModalOpen,
     setScheduleModalOpen,
+    pendingDeleteAccount,
+    setPendingDeleteAccountId,
+    infoModal,
+    setInfoModal,
     handleBackToSettings,
     handleOpenConsumerWallet,
     handleWithdrawFunds,
     handleAddMethod,
     handleSetPrimaryMethod,
     handleDeleteMethod,
+    handleConfirmDeleteMethod,
     handleSaveSchedule,
     handleViewAllTransactions,
     handleLearnSecurity,
     handleOpenSupportResource,
+    handleContactSupport,
     handleExportCsv,
   } = useWalletSettingsService();
 
@@ -73,12 +81,31 @@ export function WalletSettingsView() {
       </SettingsShell>
 
       {isProfessional && (
-        <EditPayoutScheduleModal
-          isOpen={scheduleModalOpen}
-          currentSchedule={schedule}
-          onClose={() => setScheduleModalOpen(false)}
-          onSaveSchedule={handleSaveSchedule}
-        />
+        <>
+          <EditPayoutScheduleModal
+            isOpen={scheduleModalOpen}
+            currentSchedule={schedule}
+            onClose={() => setScheduleModalOpen(false)}
+            onSaveSchedule={handleSaveSchedule}
+          />
+
+          <DeleteBankAccountModal
+            isOpen={Boolean(pendingDeleteAccount)}
+            bankName={pendingDeleteAccount?.bankName ?? ""}
+            maskedAccountNumber={`•••• ${pendingDeleteAccount?.last4 ?? ""}`}
+            onClose={() => setPendingDeleteAccountId(null)}
+            onConfirmDelete={handleConfirmDeleteMethod}
+          />
+
+          <OrderPolicyInfoModal
+            isOpen={Boolean(infoModal)}
+            title={infoModal?.title ?? ""}
+            subtitle={infoModal?.subtitle}
+            points={infoModal?.points ?? []}
+            onClose={() => setInfoModal(null)}
+            onContactSupport={handleContactSupport}
+          />
+        </>
       )}
     </>
   );

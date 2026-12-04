@@ -70,9 +70,9 @@ const verificationSlice = createSlice({
       } = action.payload;
 
       state.record = {
-        status: "verified",
+        status: "pending",
         verificationId,
-        verifiedDate,
+        submittedAt: verifiedDate,
         expiresAt,
         documentType,
         documentNumberMasked,
@@ -115,12 +115,12 @@ const verificationSlice = createSlice({
       } = action.payload;
 
       state.companyRecord = {
-        status: "verified",
+        status: "pending",
         verificationId,
         companyName,
         cacRegistrationNumber,
-        verifiedDate,
-        incorporationStatus: "Active Incorporation",
+        submittedAt: verifiedDate,
+        incorporationStatus: "Pending Compliance Review",
         documentsCount: state.record.status === "verified" ? 3 : 2,
       };
       state.lastCompanyDraft = {

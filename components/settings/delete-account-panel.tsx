@@ -11,7 +11,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, Textarea } from "@/components/ui/form-fields";
+import { Checkbox, Select, Textarea } from "@/components/ui/form-fields";
 import type { DeleteAccountPanelProps } from "./types";
 
 export function DeleteAccountPanel({
@@ -133,19 +133,14 @@ export function DeleteAccountPanel({
       </div>
 
       {/* Acknowledgement Checkbox */}
-      <label className="flex items-start gap-3 text-xs text-muted-foreground cursor-pointer select-none leading-relaxed">
-        <input
-          type="checkbox"
-          checked={acknowledged}
-          onChange={(e) => onAcknowledgedChange(e.target.checked)}
-          className="size-4 mt-0.5 rounded accent-primary cursor-pointer shrink-0"
-        />
-        <span>
-          I understand that my account will be permanently deleted and that this
-          action cannot be undone. I have withdrawn all remaining funds from my
-          wallet.
-        </span>
-      </label>
+      <Checkbox
+        id="delete-account-acknowledge"
+        checked={acknowledged}
+        onCheckedChange={(checked) =>
+          onAcknowledgedChange(Boolean(checked))
+        }
+        label="I understand that my account will be permanently deleted and that this action cannot be undone. I have withdrawn all remaining funds from my wallet."
+      />
 
       {/* Action Buttons */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">

@@ -44,7 +44,7 @@ export function ReviewDetailCard({ review }: ReviewDetailCardProps) {
                     className={cn(
                       "size-3.5 shrink-0",
                       starIndex <= review.rating
-                        ? "text-foreground fill-foreground"
+                        ? "text-warning fill-warning"
                         : "text-border fill-border"
                     )}
                   />

@@ -6,6 +6,12 @@ import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { openOrCreateConversationLocal } from "@/store/slices/messagesSlice";
 import { selectAllOrders } from "@/store/slices/ordersSlice";
+import {
+  addProQuotationLocal,
+  withdrawProQuotationByRequestIdLocal,
+} from "@/store/slices/quotationsSlice";
+import { selectCurrentUser } from "@/store/slices/authSlice";
+import { selectUnreadNotificationsCount } from "@/store/slices/uiSlice";
 import { REQUEST_CATEGORY_OPTIONS } from "@/components/requests/request-form";
 import {
   addRequestItem,
@@ -513,9 +519,13 @@ export function useProfessionalRequestsListService() {
   const [draftFilters, setDraftFilters] =
     useState<ProfessionalRequestsFilterState>(appliedFilters);
 
+  useEffect(() => {
+    setDraftFilters(appliedFilters);
+  }, [appliedFilters]);
+
   const { data: apiRequests, isFetching } = useGetProfessionalRequestsQuery(
     appliedFilters,
-    { skip: false }
+    { skip: true }
   );
   const [toggleSaveMutation] = useToggleSaveProfessionalRequestMutation();
 
@@ -523,15 +533,30 @@ export function useProfessionalRequestsListService() {
     apiRequests ?? storeRequests ?? DEFAULT_PROFESSIONAL_REQUESTS;
 
   const filteredRequests = useMemo(
-    () => filterProfessionalRequests(requests, appliedFilters),
-    [requests, appliedFilters]
+    () => filterProfessionalRequests(requests, appliedFilters, savedIds),
+    [requests, appliedFilters, savedIds]
   );
 
-  const totalPages = 3;
+  const PAGE_SIZE = 4;
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredRequests.length / PAGE_SIZE)
+  );
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+  const paginatedRequests = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredRequests.slice(start, start + PAGE_SIZE);
+  }, [filteredRequests, safePage]);
 
   const handleApplyFilters = () => {
     dispatch(setProRequestsFilters(draftFilters));
     toast.success("Request filters updated.");
+  };
+
+  const handleToggleSavedOnly = () => {
+    const next = { ...draftFilters, savedOnly: !draftFilters.savedOnly };
+    setDraftFilters(next);
+    dispatch(setProRequestsFilters(next));
   };
 
   const handleResetFilters = () => {
@@ -539,6 +564,8 @@ export function useProfessionalRequestsListService() {
       category: "all",
       budgetRange: "any",
       location: "all",
+      searchQuery: "",
+      savedOnly: false,
     };
     setDraftFilters(empty);
     dispatch(resetProRequestsFilters());
@@ -576,11 +603,13 @@ export function useProfessionalRequestsListService() {
     draftFilters,
     setDraftFilters,
     filteredRequests,
+    paginatedRequests,
     savedIds,
-    currentPage,
+    currentPage: safePage,
     totalPages,
     isFetching,
     handleApplyFilters,
+    handleToggleSavedOnly,
     handleResetFilters,
     handlePageChange,
     handleViewDetails,
@@ -598,7 +627,9 @@ export function useProfessionalRequestDetailService(
   const storeRequests = useAppSelector(selectAllProRequests);
   const savedIds = useAppSelector(selectProSavedRequestIds);
 
-  const { data: apiRequest } = useGetProfessionalRequestByIdQuery(requestId);
+  const { data: apiRequest } = useGetProfessionalRequestByIdQuery(requestId, {
+    skip: true,
+  });
   const [toggleSaveMutation] = useToggleSaveProfessionalRequestMutation();
   const [withdrawQuoteMutation] = useWithdrawProfessionalQuoteMutation();
 
@@ -614,6 +645,19 @@ export function useProfessionalRequestDetailService(
   const isSaved = savedIds.includes(request.id);
 
   const handleBackToRequests = () => {
+    router.push("/requests");
+  };
+
+  const handleViewSimilarRequests = () => {
+    dispatch(
+      setProRequestsFilters({
+        category: request.categorySlug || "all",
+        budgetRange: "any",
+        location: "all",
+        searchQuery: "",
+        savedOnly: false,
+      })
+    );
     router.push("/requests");
   };
 
@@ -637,7 +681,40 @@ export function useProfessionalRequestDetailService(
 
   const handleDownloadAttachment = () => {
     if (!request.attachment) return;
-    toast.success(`Downloading ${request.attachment.fileName}...`);
+    if (request.attachment.url) {
+      const link = document.createElement("a");
+      link.href = request.attachment.url;
+      link.download = request.attachment.fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast.success(`Downloading ${request.attachment.fileName}...`);
+      return;
+    }
+    const content = [
+      `MyKostoma Client Request Brief — ${request.code}`,
+      `Project: ${request.title}`,
+      `Category: ${request.category}`,
+      `Budget: ${request.budgetLabel}`,
+      `Location: ${request.location}`,
+      `Timeline: ${request.timeline}`,
+      "",
+      "Description:",
+      ...request.fullDescription,
+      "",
+      "Requirements:",
+      ...request.requirements.map((r, i) => `${i + 1}. ${r}`),
+    ].join("\n");
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = request.attachment.fileName.replace(/\.pdf$/i, ".txt");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success(`Downloaded ${request.attachment.fileName}`);
   };
 
   const handleEditQuote = () => {
@@ -651,6 +728,7 @@ export function useProfessionalRequestDetailService(
       // Local fallback
     }
     dispatch(withdrawProSubmittedQuoteLocal(request.id));
+    dispatch(withdrawProQuotationByRequestIdLocal(request.id));
     toast.success("Your submitted quote has been withdrawn.");
   };
 
@@ -659,17 +737,28 @@ export function useProfessionalRequestDetailService(
   };
 
   const handleUpdateProfileCategory = () => {
-    router.push("/settings");
+    router.push("/profile/edit");
   };
 
   const handleContactSupport = () => {
-    toast.info("Opening MyKostoma Professional Support...");
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: "mykostoma-support",
+        participantHandle: "@mykostoma_support",
+        participantName: "MyKostoma Professional Support",
+        participantRole: "Resolution & Category Specialist",
+        participantVerified: true,
+        contextTag: `Request #${request.code}`,
+      })
+    );
+    router.push("/messages");
   };
 
   return {
     request,
     isSaved,
     handleBackToRequests,
+    handleViewSimilarRequests,
     handleSubmitQuote,
     handleToggleSave,
     handleDownloadAttachment,
@@ -686,6 +775,8 @@ export function useProfessionalSubmitQuoteService(requestId = "RQ-2026-882") {
   const dispatch = useAppDispatch();
 
   const storeRequests = useAppSelector(selectAllProRequests);
+  const currentUser = useAppSelector(selectCurrentUser);
+  const unreadNotifCount = useAppSelector(selectUnreadNotificationsCount);
   const [submitQuoteMutation] = useSubmitProfessionalQuoteMutation();
 
   const request = useMemo<ProfessionalRequestItem>(() => {
@@ -696,39 +787,49 @@ export function useProfessionalSubmitQuoteService(requestId = "RQ-2026-882") {
     );
   }, [storeRequests, requestId]);
 
-  const [values, setValues] = useState<ProfessionalSubmitQuoteFormValues>(
-    () => {
-      if (request.submittedQuote) {
-        return {
-          totalQuotePrice: String(request.submittedQuote.totalPrice),
-          estimatedDuration: request.submittedQuote.estimatedDuration,
-          professionalNote: request.submittedQuote.professionalNote,
-          milestones: request.submittedQuote.milestones.map((m) => ({
-            id: m.id,
-            name: m.name,
-            amount: String(m.amount),
-          })),
-        };
-      }
+  const isEditing = Boolean(request.submittedQuote);
+
+  const buildInitialFormValues = (
+    req: ProfessionalRequestItem
+  ): ProfessionalSubmitQuoteFormValues => {
+    if (req.submittedQuote) {
       return {
-        totalQuotePrice: "",
-        estimatedDuration: "",
-        professionalNote: "",
-        milestones: [
-          {
-            id: "ms-1",
-            name: "Initial Deposit & Material Sourcing",
-            amount: "150,000",
-          },
-          {
-            id: "ms-2",
-            name: "",
-            amount: "",
-          },
-        ],
+        totalQuotePrice: String(req.submittedQuote.totalPrice),
+        estimatedDuration: req.submittedQuote.estimatedDuration,
+        professionalNote: req.submittedQuote.professionalNote,
+        milestones: req.submittedQuote.milestones.map((m) => ({
+          id: m.id,
+          name: m.name,
+          amount: String(m.amount),
+        })),
       };
     }
+    return {
+      totalQuotePrice: "",
+      estimatedDuration: "",
+      professionalNote: "",
+      milestones: [
+        {
+          id: "ms-1",
+          name: "",
+          amount: "",
+        },
+        {
+          id: "ms-2",
+          name: "",
+          amount: "",
+        },
+      ],
+    };
+  };
+
+  const [values, setValues] = useState<ProfessionalSubmitQuoteFormValues>(
+    () => buildInitialFormValues(request)
   );
+
+  useEffect(() => {
+    setValues(buildInitialFormValues(request));
+  }, [request.id]);
 
   const [submittedQuote, setSubmittedQuote] =
     useState<ProfessionalSubmittedQuote | null>(null);
@@ -781,19 +882,20 @@ export function useProfessionalSubmitQuoteService(requestId = "RQ-2026-882") {
   };
 
   const handleSubmit = async () => {
-    const effectiveTotal =
-      totalQuoteNumeric > 0
-        ? totalQuoteNumeric
-        : totalMilestoneAllocation > 0
-          ? totalMilestoneAllocation
-          : 580000;
-
-    const effectiveDuration =
-      values.estimatedDuration.trim() || "10-14 Business Days";
-
-    const effectiveNote =
-      values.professionalNote.trim() ||
-      "I have extensive experience with residential rewiring in Lagos. My quote includes premium materials and a 12-month warranty on labor.";
+    if (totalQuoteNumeric <= 0) {
+      toast.error("Please enter a valid Total Quote Price greater than ₦0.");
+      return;
+    }
+    const effectiveDuration = values.estimatedDuration.trim();
+    if (!effectiveDuration) {
+      toast.error("Please enter an estimated duration for the project.");
+      return;
+    }
+    const effectiveNote = values.professionalNote.trim();
+    if (!effectiveNote) {
+      toast.error("Please add a short proposal note for the client.");
+      return;
+    }
 
     const nonEmptyMilestones = values.milestones
       .filter((m) => m.name.trim() || parseNairaAmount(m.amount) > 0)
@@ -807,33 +909,33 @@ export function useProfessionalSubmitQuoteService(requestId = "RQ-2026-882") {
         };
       });
 
+    if (
+      nonEmptyMilestones.length > 0 &&
+      Math.abs(totalMilestoneAllocation - totalQuoteNumeric) > 1
+    ) {
+      toast.error(
+        `Milestone allocation (${formatNairaCompact(
+          totalMilestoneAllocation
+        )}) must equal Total Quote Price (${formatNairaCompact(totalQuoteNumeric)}).`
+      );
+      return;
+    }
+
     const resolvedMilestones =
       nonEmptyMilestones.length > 0
         ? nonEmptyMilestones
         : [
             {
-              id: "ms-default-1",
-              name: "Initial Deposit & Materials",
-              amount: 150000,
-              amountFormatted: "₦150,000",
-            },
-            {
-              id: "ms-default-2",
-              name: "Wiring Completion",
-              amount: 300000,
-              amountFormatted: "₦300,000",
-            },
-            {
-              id: "ms-default-3",
-              name: "Final Testing & Handover",
-              amount: 130000,
-              amountFormatted: "₦130,000",
+              id: "ms-full",
+              name: "Full Project Completion",
+              amount: totalQuoteNumeric,
+              amountFormatted: formatNairaCompact(totalQuoteNumeric),
             },
           ];
 
     const summary: ProfessionalSubmittedQuote = {
-      totalPrice: effectiveTotal,
-      totalPriceFormatted: formatNairaCompact(effectiveTotal),
+      totalPrice: totalQuoteNumeric,
+      totalPriceFormatted: formatNairaCompact(totalQuoteNumeric),
       estimatedDuration: effectiveDuration,
       professionalNote: effectiveNote,
       milestones: resolvedMilestones,
@@ -856,8 +958,80 @@ export function useProfessionalSubmitQuoteService(requestId = "RQ-2026-882") {
       })
     );
 
+    const quoteCode = `QT-${request.code.replace(/[^A-Z0-9-]/gi, "")}`;
+    const todayDate = new Date();
+    const todayFormatted = todayDate.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+    const validDate = new Date(todayDate.getTime() + 14 * 24 * 60 * 60 * 1000);
+    const validDateInput = validDate.toISOString().slice(0, 10);
+    const validUntilLabel = validDate.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+    const totalFormatted = `₦${totalQuoteNumeric.toLocaleString("en-NG", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+    const serviceFee = Math.round(totalQuoteNumeric * 0.75);
+    const materialsCost = Math.round(totalQuoteNumeric * 0.2);
+    const logisticsCost = totalQuoteNumeric - serviceFee - materialsCost;
+
+    dispatch(
+      addProQuotationLocal({
+        id: quoteCode,
+        code: quoteCode,
+        requestId: request.id,
+        title: `${request.title} for ${request.client.name}`,
+        description: request.shortDescription,
+        status: "pending",
+        dateSubmitted: todayFormatted,
+        createdAtLabel: todayFormatted,
+        validUntilLabel,
+        validityDateInput: validDateInput,
+        validityPeriodLabel: `Valid until ${validUntilLabel}`,
+        duration: effectiveDuration,
+        price: formatNairaCompact(totalQuoteNumeric),
+        totalAmountFormatted: totalFormatted,
+        serviceFee,
+        serviceFeeLabel: `Service Fee (Est. ${effectiveDuration})`,
+        materialsCost,
+        logisticsCost,
+        serviceRequested: request.title,
+        consumerName: request.client.name,
+        consumerAvatarUrl: request.client.avatarUrl,
+        location: request.location,
+        requestedDateTime: todayFormatted,
+        originalRequestDescription: request.fullDescription[0] || request.shortDescription,
+        professionalNote: effectiveNote,
+        referenceCode: request.code,
+        versions: [
+          {
+            id: `ver-${Date.now()}`,
+            versionNumber: "v1",
+            versionTitle: "v1 (Current)",
+            badgeLabel: "ACTIVE",
+            timestampLabel: `${todayFormatted} (Just now)`,
+            changeSummaryTitle: `Initial quotation submitted by ${
+              currentUser?.fullName || "you"
+            }.`,
+            totalLabel: `Total: ${totalFormatted}`,
+            professionalNote: effectiveNote,
+            isCurrent: true,
+          },
+        ],
+      })
+    );
+
     setSubmittedQuote(summary);
-    toast.success("Quote submitted successfully!");
+    toast.success(
+      isEditing
+        ? "Updated quote saved and synced to My Quotations!"
+        : "Quote submitted and added to My Quotations!"
+    );
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -877,6 +1051,8 @@ export function useProfessionalSubmitQuoteService(requestId = "RQ-2026-882") {
 
   return {
     request,
+    isEditing,
+    unreadNotifCount,
     values,
     setValues,
     submittedQuote,

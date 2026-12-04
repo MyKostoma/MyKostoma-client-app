@@ -25,6 +25,7 @@ interface ReelActionRailProps {
   reel: ReelItem;
   isLiked: boolean;
   isFollowing: boolean;
+  isOwnReel?: boolean;
   isReported: boolean;
   menuOpen: boolean;
   onToggleMenu: () => void;
@@ -42,6 +43,7 @@ function ReelActionRail({
   reel,
   isLiked,
   isFollowing,
+  isOwnReel,
   isReported,
   menuOpen,
   onToggleMenu,
@@ -109,41 +111,43 @@ function ReelActionRail({
       </button>
 
       {/* Follow */}
-      <button
-        type="button"
-        onClick={() => onToggleFollow(reel.creatorId, reel.creatorName)}
-        aria-label={isFollowing ? "Unfollow creator" : "Follow creator"}
-        className="flex flex-col items-center gap-1 cursor-pointer group/btn"
-      >
-        <span
-          className={cn(
-            "size-10 sm:size-11 rounded-full border flex items-center justify-center transition-all group-hover/btn:scale-105",
-            isFollowing
-              ? isOverlay
-                ? "border-border bg-card text-foreground shadow-sm"
-                : "border-foreground bg-foreground text-background shadow-sm"
-              : isOverlay
-                ? "border-primary-foreground/20 bg-black/50 backdrop-blur-xs text-primary-foreground hover:bg-black/70"
-                : "border-border bg-card text-foreground shadow-sm hover:bg-secondary"
-          )}
+      {!isOwnReel && (
+        <button
+          type="button"
+          onClick={() => onToggleFollow(reel.creatorId, reel.creatorName)}
+          aria-label={isFollowing ? "Unfollow creator" : "Follow creator"}
+          className="flex flex-col items-center gap-1 cursor-pointer group/btn"
         >
-          {isFollowing ? (
-            <Check className="size-4 sm:size-5" />
-          ) : (
-            <Plus className="size-4 sm:size-5" />
-          )}
-        </span>
-        <span
-          className={cn(
-            "text-[10px] font-bold uppercase tracking-wider leading-none",
-            isOverlay
-              ? "text-primary-foreground drop-shadow-xs"
-              : "text-muted-foreground"
-          )}
-        >
-          {isFollowing ? "Following" : "Follow"}
-        </span>
-      </button>
+          <span
+            className={cn(
+              "size-10 sm:size-11 rounded-full border flex items-center justify-center transition-all group-hover/btn:scale-105",
+              isFollowing
+                ? isOverlay
+                  ? "border-border bg-card text-foreground shadow-sm"
+                  : "border-foreground bg-foreground text-background shadow-sm"
+                : isOverlay
+                  ? "border-primary-foreground/20 bg-black/50 backdrop-blur-xs text-primary-foreground hover:bg-black/70"
+                  : "border-border bg-card text-foreground shadow-sm hover:bg-secondary"
+            )}
+          >
+            {isFollowing ? (
+              <Check className="size-4 sm:size-5" />
+            ) : (
+              <Plus className="size-4 sm:size-5" />
+            )}
+          </span>
+          <span
+            className={cn(
+              "text-[10px] font-bold uppercase tracking-wider leading-none",
+              isOverlay
+                ? "text-primary-foreground drop-shadow-xs"
+                : "text-muted-foreground"
+            )}
+          >
+            {isFollowing ? "Following" : "Follow"}
+          </span>
+        </button>
+      )}
 
       {/* Share */}
       <button
@@ -249,6 +253,7 @@ export function ReelFeedCard({
   reel,
   isLiked,
   isFollowing,
+  isOwnReel = false,
   isPlaying,
   isMuted,
   isReported = false,
@@ -427,6 +432,7 @@ export function ReelFeedCard({
           reel={reel}
           isLiked={isLiked}
           isFollowing={isFollowing}
+          isOwnReel={isOwnReel}
           isReported={isReported}
           menuOpen={overlayMenuOpen}
           onToggleMenu={() => setOverlayMenuOpen((prev) => !prev)}
@@ -446,6 +452,7 @@ export function ReelFeedCard({
         reel={reel}
         isLiked={isLiked}
         isFollowing={isFollowing}
+        isOwnReel={isOwnReel}
         isReported={isReported}
         menuOpen={sideMenuOpen}
         onToggleMenu={() => setSideMenuOpen((prev) => !prev)}

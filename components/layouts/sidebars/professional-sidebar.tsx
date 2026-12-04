@@ -8,7 +8,7 @@ import {
   FileText,
   Store,
   Wallet,
-  Cog,
+  ShoppingBag,
   Clapperboard,
   MessageSquare,
   Star,
@@ -27,6 +27,10 @@ import {
   logout,
   selectCurrentUser,
 } from "@/store/slices/authSlice";
+import {
+  selectUnreadMessagesCount,
+  selectUnreadNotificationsCount,
+} from "@/store/slices/uiSlice";
 import { clearAuthCookies } from "@/lib/cookies";
 import { baseApi } from "@/store/api/baseApi";
 import { SidebarTooltip, SidebarTooltipProvider } from "./sidebar-tooltip";
@@ -39,8 +43,8 @@ export const DEFAULT_PROFESSIONAL_NAV_ITEMS: SidebarNavItem[] = [
   { id: "requests", label: "Requests", href: "/requests", icon: Search },
   { id: "quotations", label: "Quotations", href: "/quotations", icon: FileText },
   { id: "my-shop", label: "My Shop", href: "/shop", icon: Store },
-  { id: "orders", label: "Orders", href: "/orders", icon: Wallet },
-  { id: "wallet", label: "Wallet", href: "/wallet", icon: Cog },
+  { id: "orders", label: "Orders", href: "/orders", icon: ShoppingBag },
+  { id: "wallet", label: "Wallet", href: "/wallet", icon: Wallet },
   { id: "reels", label: "Reels", href: "/reels", icon: Clapperboard },
   { id: "messages", label: "Messages", href: "/messages", icon: MessageSquare },
   { id: "reviews", label: "Reviews", href: "/reviews", icon: Star },
@@ -66,7 +70,15 @@ export function ProfessionalSidebar({
   const router = useRouter();
   const dispatch = useAppDispatch();
   const storeUser = useAppSelector(selectCurrentUser);
+  const unreadMessagesCount = useAppSelector(selectUnreadMessagesCount);
+  const unreadNotificationsCount = useAppSelector(selectUnreadNotificationsCount);
   const user = userProp !== undefined ? userProp : storeUser;
+  const isVerified = user?.verified !== false;
+  const resolvedItems = items.map((item) =>
+    item.id === "messages" && unreadMessagesCount > 0 && item.badge === undefined
+      ? { ...item, badge: unreadMessagesCount }
+      : item
+  );
 
   const displayName =
     user?.fullName ||
@@ -182,10 +194,11 @@ export function ProfessionalSidebar({
                           .toUpperCase() || "MW"}
                       </div>
                     )}
-                    {/* Blue Verified Badge */}
-                    <span className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full bg-card flex items-center justify-center">
-                      <BadgeCheck className="h-3.5 w-3.5 text-blue-500 fill-blue-500" />
-                    </span>
+                    {isVerified && (
+                      <span className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full bg-card flex items-center justify-center">
+                        <BadgeCheck className="h-3.5 w-3.5 text-info" />
+                      </span>
+                    )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1">
@@ -220,9 +233,11 @@ export function ProfessionalSidebar({
                           .toUpperCase() || "MW"}
                       </div>
                     )}
-                    <span className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-card flex items-center justify-center">
-                      <BadgeCheck className="h-3 w-3 text-blue-500 fill-blue-500" />
-                    </span>
+                    {isVerified && (
+                      <span className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-card flex items-center justify-center">
+                        <BadgeCheck className="h-3 w-3 text-info" />
+                      </span>
+                    )}
                   </Link>
                 </SidebarTooltip>
               </div>
@@ -236,7 +251,7 @@ export function ProfessionalSidebar({
               !isOpen && "px-2"
             )}
           >
-            {items.map((item) => {
+            {resolvedItems.map((item) => {
               const Icon = item.icon;
               const active = isItemActive(item.href, item.id);
 
@@ -288,7 +303,7 @@ export function ProfessionalSidebar({
                           "inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[10px] font-bold leading-3.5 shrink-0 transition-colors",
                           item.badgeVariant === "secondary"
                             ? "bg-secondary text-secondary-foreground"
-                            : "bg-primary text-white"
+                            : "bg-primary text-primary-foreground"
                         )}
                       >
                         {item.badge}
@@ -322,7 +337,14 @@ export function ProfessionalSidebar({
                 )}
               >
                 <Bell className="h-5 w-5 shrink-0" />
-                {isOpen && <span className="truncate">Notifications</span>}
+                {isOpen && (
+                  <span className="truncate flex-1 text-left">Notifications</span>
+                )}
+                {isOpen && unreadNotificationsCount > 0 && (
+                  <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[10px] font-bold leading-3.5 shrink-0 bg-primary text-primary-foreground">
+                    {unreadNotificationsCount}
+                  </span>
+                )}
               </Link>
             </SidebarTooltip>
 

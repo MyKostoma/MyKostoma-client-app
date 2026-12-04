@@ -141,15 +141,25 @@ const reviewsSlice = createSlice({
     },
     requestResponseEditLocal: (
       state,
-      action: PayloadAction<{ reviewId: string }>
+      action: PayloadAction<{
+        reviewId: string;
+        revisedText?: string;
+        reason?: string;
+      }>
     ) => {
-      const { reviewId } = action.payload;
+      const { reviewId, revisedText, reason } = action.payload;
       if (!state.editRequestedReviewIds.includes(reviewId)) {
         state.editRequestedReviewIds.push(reviewId);
       }
       const target = findReviewAcrossLists(state, reviewId);
       if (target?.response) {
         target.response.editRequested = true;
+        if (revisedText?.trim()) {
+          target.response.pendingEditText = revisedText.trim();
+        }
+        if (reason?.trim()) {
+          target.response.pendingEditReason = reason.trim();
+        }
       }
     },
   },

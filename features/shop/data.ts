@@ -679,6 +679,13 @@ export const PRO_SHOP_CATEGORY_OPTIONS = [
   "3D Visualization",
   "Home Renovation",
   "Kitchen & Bath Design",
+  "Electrical Services",
+  "Plumbing & HVAC",
+  "Digital & Brand Design",
+  "Software & Web Dev",
+  "Photography & Video",
+  "Event & Catering",
+  "Others",
 ] as const;
 
 export const DEFAULT_PRO_SHOP_SERVICES: ProShopServiceItem[] = [

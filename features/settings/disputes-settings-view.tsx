@@ -2,6 +2,7 @@
 
 import { DashboardTopBarSlot } from "@/providers/dashboard-top-bar-context";
 import { SettingsTopBar } from "@/components/layouts/top-bars/settings/settings-top-bar";
+import { OrderPolicyInfoModal } from "@/components/modals/order-modals";
 import {
   DisputeDetailModal,
   StartDisputeModal,
@@ -27,6 +28,8 @@ export function DisputesSettingsView() {
     setCurrentPage,
     startModalOpen,
     setStartModalOpen,
+    policyModalOpen,
+    setPolicyModalOpen,
     selectedDispute,
     setSelectedDispute,
     handleCreateDispute,
@@ -71,6 +74,19 @@ export function DisputesSettingsView() {
         isOpen={Boolean(selectedDispute)}
         dispute={selectedDispute}
         onClose={() => setSelectedDispute(null)}
+        onContactSupport={handleOpenHelpCenter}
+      />
+
+      <OrderPolicyInfoModal
+        isOpen={policyModalOpen}
+        title="MyKostoma Dispute & Arbitration Policies"
+        subtitle="How escrow disputes are handled"
+        points={[
+          "Escrow funds linked to the disputed order remain frozen during active mediation.",
+          "Both parties have 48 hours to upload messages, project files, and milestone records.",
+          "Standard mediation resolution is issued within 5–10 business days.",
+        ]}
+        onClose={() => setPolicyModalOpen(false)}
         onContactSupport={handleOpenHelpCenter}
       />
     </>

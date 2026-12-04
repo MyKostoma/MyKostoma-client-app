@@ -4,6 +4,8 @@ export type PendingQuotationStatus = "waiting" | "draft" | "sent";
 
 export type EarningsTransactionType = "credit" | "withdrawal";
 
+export type EarningsPeriod = "week" | "month" | "quarter";
+
 export interface ProfessionalQuickStat {
   id: string;
   title: string;
@@ -34,6 +36,7 @@ export interface EarningsTransactionItem {
   date: string;
   amount: number;
   type: EarningsTransactionType;
+  href?: string;
 }
 
 export interface ProfessionalPendingQuotation {

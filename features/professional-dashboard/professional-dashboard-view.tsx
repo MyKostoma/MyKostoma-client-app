@@ -17,6 +17,8 @@ export function ProfessionalDashboardView({
 }: ProfessionalDashboardViewProps) {
   const {
     data,
+    earningsPeriod,
+    setEarningsPeriod,
     handleNewProduct,
     handleCreateQuote,
     handleWithdrawFunds,
@@ -38,17 +40,19 @@ export function ProfessionalDashboardView({
 
       <ProfessionalQuickStats stats={data.quickStats} />
 
-      <div className="grid lg:flex grid-cols-1 lg: gap-6 xl:gap-12 items-start justify-between">
-        <div className="lg:col-span-6 flex-10">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
+        <div className="lg:col-span-5 min-w-0">
           <ActiveRequestsCard requests={data.activeRequests} />
         </div>
 
-        <div className="lg:col-span-6 flex-15">
+        <div className="lg:col-span-7 min-w-0">
           <EarningsSummaryCard
             currentBalance={data.currentBalance}
             weeklyEarnings={data.weeklyEarnings}
             transactions={data.recentTransactions}
             onWithdrawFunds={handleWithdrawFunds}
+            period={earningsPeriod}
+            onPeriodChange={setEarningsPeriod}
           />
         </div>
       </div>

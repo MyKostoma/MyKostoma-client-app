@@ -7,13 +7,18 @@ import { OrderStatusWorkspace } from "@/components/orders/order-status-workspace
 import { OrderCompletionWorkspace } from "@/components/orders/order-completion-workspace";
 import { ProOrderDetailWorkspace } from "@/components/orders/professional/pro-order-detail-workspace";
 import { ProOrderEscrowStatus } from "@/components/orders/professional/pro-order-escrow-status";
-import { ReleaseMilestoneModal } from "@/components/modals/order-modals";
+import {
+  ConsumerOrderProfileModal,
+  OrderPolicyInfoModal,
+  ReleaseMilestoneModal,
+} from "@/components/modals/order-modals";
 import { ReceiptModal } from "@/components/modals/receipt-modal";
 import { DashboardTopBarSlot } from "@/providers/dashboard-top-bar-context";
 import { OrderDetailTopBar } from "@/components/layouts/top-bars/orders/order-detail-top-bar";
 import { ProfessionalOrderSubpageTopBar } from "@/components/layouts/top-bars/orders/professional-orders-top-bar";
 import { useAppSelector } from "@/store/hooks";
 import { selectUserRole } from "@/store/slices/authSlice";
+import { selectAllProOrders } from "@/store/slices/ordersSlice";
 import { selectActivePerspective } from "@/store/slices/uiSlice";
 import { DEFAULT_PROFESSIONAL_ORDERS } from "./data";
 import {
@@ -191,6 +196,13 @@ export function ProfessionalOrderDetailView({
     completionNotes,
     setCompletionNotes,
     uploadedDeliverableName,
+    consumerProfileOpen,
+    setConsumerProfileOpen,
+    receiptData,
+    handleCloseReceipt,
+    handleViewReceipt,
+    policyModal,
+    setPolicyModal,
     handleBackToOrders,
     handleBackToOrderDetail,
     handleStartOrder,
@@ -207,50 +219,79 @@ export function ProfessionalOrderDetailView({
     handleReadEscrowPolicy,
   } = useProfessionalOrderDetailService(orderId);
 
-  if (initialMode === "status") {
-    return (
-      <>
-        <DashboardTopBarSlot>
-          <ProfessionalOrderSubpageTopBar
-            backLabel={`Back to Order #${order.code}`}
-            onBack={handleBackToOrderDetail}
-          />
-        </DashboardTopBarSlot>
-
-        <ProOrderEscrowStatus
-          order={order}
-          onContactSupport={handleContactSupport}
-          onReadEscrowPolicy={handleReadEscrowPolicy}
-          onMessageConsumer={handleMessageConsumer}
-        />
-      </>
-    );
-  }
-
   return (
     <>
-      <DashboardTopBarSlot>
-        <ProfessionalOrderSubpageTopBar
-          backLabel="Back to Orders"
-          onBack={handleBackToOrders}
-        />
-      </DashboardTopBarSlot>
+      {initialMode === "status" ? (
+        <>
+          <DashboardTopBarSlot>
+            <ProfessionalOrderSubpageTopBar
+              backLabel={`Back to Order #${order.code}`}
+              onBack={handleBackToOrderDetail}
+            />
+          </DashboardTopBarSlot>
 
-      <ProOrderDetailWorkspace
-        order={order}
-        completionNotes={completionNotes}
-        uploadedDeliverableName={uploadedDeliverableName}
-        onCompletionNotesChange={setCompletionNotes}
-        onUploadDeliverable={handleUploadDeliverable}
-        onStartOrder={handleStartOrder}
-        onMarkCompleted={handleMarkCompleted}
-        onLeaveReview={handleLeaveReview}
+          <ProOrderEscrowStatus
+            order={order}
+            onContactSupport={handleContactSupport}
+            onReadEscrowPolicy={handleReadEscrowPolicy}
+            onMessageConsumer={handleMessageConsumer}
+          />
+        </>
+      ) : (
+        <>
+          <DashboardTopBarSlot>
+            <ProfessionalOrderSubpageTopBar
+              backLabel="Back to Orders"
+              onBack={handleBackToOrders}
+            />
+          </DashboardTopBarSlot>
+
+          <ProOrderDetailWorkspace
+            order={order}
+            completionNotes={completionNotes}
+            uploadedDeliverableName={uploadedDeliverableName}
+            onCompletionNotesChange={setCompletionNotes}
+            onUploadDeliverable={handleUploadDeliverable}
+            onStartOrder={handleStartOrder}
+            onMarkCompleted={handleMarkCompleted}
+            onLeaveReview={handleLeaveReview}
+            onMessageConsumer={handleMessageConsumer}
+            onViewProfile={handleViewConsumerProfile}
+            onViewEscrowDetails={handleViewEscrowDetails}
+            onViewReceipt={handleViewReceipt}
+            onRaiseDispute={handleRaiseDispute}
+            onOrderGuidelines={handleOrderGuidelines}
+            onDownloadAttachment={handleDownloadAttachment}
+          />
+        </>
+      )}
+
+      <ConsumerOrderProfileModal
+        isOpen={consumerProfileOpen}
+        consumerName={order.consumerName}
+        consumerAvatarUrl={order.consumerAvatarUrl}
+        consumerLocation={order.consumerLocation}
+        consumerJoined={order.consumerJoined}
+        consumerOrdersCount={order.consumerOrdersCount}
+        orderCode={order.code}
+        serviceTitle={order.serviceTitle}
+        onClose={() => setConsumerProfileOpen(false)}
         onMessageConsumer={handleMessageConsumer}
-        onViewProfile={handleViewConsumerProfile}
-        onViewEscrowDetails={handleViewEscrowDetails}
-        onRaiseDispute={handleRaiseDispute}
-        onOrderGuidelines={handleOrderGuidelines}
-        onDownloadAttachment={handleDownloadAttachment}
+      />
+
+      <OrderPolicyInfoModal
+        isOpen={Boolean(policyModal)}
+        title={policyModal?.title ?? ""}
+        subtitle={policyModal?.subtitle}
+        points={policyModal?.points ?? []}
+        onClose={() => setPolicyModal(null)}
+        onContactSupport={handleContactSupport}
+      />
+
+      <ReceiptModal
+        isOpen={Boolean(receiptData)}
+        receipt={receiptData}
+        onClose={handleCloseReceipt}
       />
     </>
   );
@@ -259,14 +300,21 @@ export function ProfessionalOrderDetailView({
 export function OrderDetailView(props: OrderDetailViewProps) {
   const userRole = useAppSelector(selectUserRole);
   const activePerspective = useAppSelector(selectActivePerspective);
+  const storeProOrders = useAppSelector(selectAllProOrders);
   const effectiveRole = userRole || activePerspective || "consumer";
 
   const orderId = props.orderId ?? "ORD-5547";
-  const isProOrderId = DEFAULT_PROFESSIONAL_ORDERS.some(
-    (o) =>
-      o.id.toLowerCase() === orderId.toLowerCase() ||
-      o.code.toLowerCase() === orderId.toLowerCase()
-  );
+  const isProOrderId =
+    storeProOrders.some(
+      (o) =>
+        o.id.toLowerCase() === orderId.toLowerCase() ||
+        o.code.toLowerCase() === orderId.toLowerCase()
+    ) ||
+    DEFAULT_PROFESSIONAL_ORDERS.some(
+      (o) =>
+        o.id.toLowerCase() === orderId.toLowerCase() ||
+        o.code.toLowerCase() === orderId.toLowerCase()
+    );
 
   if (effectiveRole === "professional" || isProOrderId) {
     return <ProfessionalOrderDetailView {...props} />;

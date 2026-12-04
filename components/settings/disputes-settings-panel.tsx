@@ -152,56 +152,92 @@ export function DisputesSettingsPanel({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-border text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  <th className="py-3.5 px-5">DISPUTE ID</th>
-                  <th className="py-3.5 px-4">RELATED TRANSACTION</th>
-                  <th className="py-3.5 px-4">DATE INITIATED</th>
-                  <th className="py-3.5 px-4">STATUS</th>
-                  <th className="py-3.5 px-5 text-right">ACTION</th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-border/80 text-xs">
-                {disputes.map((dispute) => (
-                  <tr key={dispute.id} className="hover:bg-secondary/20">
-                    <td className="py-4 px-5 font-extrabold text-foreground whitespace-nowrap">
-                      {dispute.code}
-                    </td>
-
-                    <td className="py-4 px-4 min-w-52">
-                      <p className="font-bold text-foreground">
+          <>
+            <div className="md:hidden divide-y divide-border/80">
+              {disputes.map((dispute) => (
+                <div key={dispute.id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-foreground">
+                        {dispute.code}
+                      </p>
+                      <p className="text-xs font-bold text-foreground truncate mt-0.5">
                         {dispute.transactionTitle}
                       </p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">
+                      <p className="text-[11px] text-muted-foreground truncate">
                         {dispute.transactionRef}
                       </p>
-                    </td>
+                    </div>
+                    <DisputeStatusBadge status={dispute.status} />
+                  </div>
 
-                    <td className="py-4 px-4 text-muted-foreground whitespace-nowrap">
+                  <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                    <span className="text-muted-foreground">
                       {dispute.dateInitiatedLabel}
-                    </td>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onViewDisputeDetail(dispute)}
+                      className="text-xs font-bold text-primary hover:underline cursor-pointer"
+                    >
+                      View Details
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
 
-                    <td className="py-4 px-4 whitespace-nowrap">
-                      <DisputeStatusBadge status={dispute.status} />
-                    </td>
-
-                    <td className="py-4 px-5 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => onViewDisputeDetail(dispute)}
-                        className="text-xs font-bold text-primary hover:underline cursor-pointer"
-                      >
-                        View Details
-                      </button>
-                    </td>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-border text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <th className="py-3.5 px-5">DISPUTE ID</th>
+                    <th className="py-3.5 px-4">RELATED TRANSACTION</th>
+                    <th className="py-3.5 px-4">DATE INITIATED</th>
+                    <th className="py-3.5 px-4">STATUS</th>
+                    <th className="py-3.5 px-5 text-right">ACTION</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+
+                <tbody className="divide-y divide-border/80 text-xs">
+                  {disputes.map((dispute) => (
+                    <tr key={dispute.id} className="hover:bg-secondary/20">
+                      <td className="py-4 px-5 font-extrabold text-foreground whitespace-nowrap">
+                        {dispute.code}
+                      </td>
+
+                      <td className="py-4 px-4 min-w-52">
+                        <p className="font-bold text-foreground">
+                          {dispute.transactionTitle}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                          {dispute.transactionRef}
+                        </p>
+                      </td>
+
+                      <td className="py-4 px-4 text-muted-foreground whitespace-nowrap">
+                        {dispute.dateInitiatedLabel}
+                      </td>
+
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        <DisputeStatusBadge status={dispute.status} />
+                      </td>
+
+                      <td className="py-4 px-5 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => onViewDisputeDetail(dispute)}
+                          className="text-xs font-bold text-primary hover:underline cursor-pointer"
+                        >
+                          View Details
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
         {/* Footer Pagination */}

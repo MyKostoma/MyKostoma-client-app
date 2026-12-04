@@ -18,11 +18,28 @@ export function generateStaticParams() {
   }));
 }
 
-export const metadata: Metadata = {
-  title: "Service Details",
-  description:
-    "View service deliverables, pricing breakdown, inclusions, and verified provider details on MyKostoma.",
-};
+export async function generateMetadata({
+  params,
+}: ShopServiceDetailPageProps): Promise<Metadata> {
+  const { id } = await params;
+  const decodedId = decodeURIComponent(id);
+  const proMatch = DEFAULT_PRO_SHOP_SERVICES.find(
+    (s) => s.id.toLowerCase() === decodedId.toLowerCase()
+  );
+  if (proMatch) {
+    return PAGE_METADATA_GENERATORS.shopServiceDetail(
+      proMatch.title,
+      proMatch.category
+    );
+  }
+  const consumerMatch = DEFAULT_SHOP_SERVICES.find(
+    (s) => s.id.toLowerCase() === decodedId.toLowerCase()
+  );
+  return PAGE_METADATA_GENERATORS.shopServiceDetail(
+    consumerMatch?.title,
+    consumerMatch?.categoryId
+  );
+}
 
 export default async function ShopServiceDetailPage({
   params,
@@ -31,7 +48,7 @@ export default async function ShopServiceDetailPage({
 
   return (
     <Suspense fallback={<ShopServiceDetailPageSkeleton />}>
-      <ShopServiceDetailView serviceId={id} />
+      <ShopServiceDetailView serviceId={decodeURIComponent(id)} />
     </Suspense>
   );
 }

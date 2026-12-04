@@ -6,6 +6,7 @@ import { FallbackImage } from "@/components/ui/fallback-image";
 import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store/hooks";
 import { selectCurrentUser } from "@/store/slices/authSlice";
+import { selectUnreadNotificationsCount } from "@/store/slices/uiSlice";
 import { useDashboardMobileMenu } from "@/providers/dashboard-top-bar-context";
 
 export interface ProfessionalShopTopBarProps {
@@ -23,18 +24,21 @@ export function ProfessionalShopTopBar({
   subtitleBadge,
   statusBadge,
   onBack,
-  notificationCount = 3,
+  notificationCount,
   onMenuClick,
   className,
 }: ProfessionalShopTopBarProps) {
   const contextMenuClick = useDashboardMobileMenu();
   const effectiveMenuClick = onMenuClick ?? contextMenuClick;
   const user = useAppSelector(selectCurrentUser);
+  const unreadCount = useAppSelector(selectUnreadNotificationsCount);
+  const resolvedNotificationCount =
+    notificationCount !== undefined ? notificationCount : unreadCount;
 
   const displayName =
     user?.fullName ||
     (user?.firstName ? `${user.firstName} ${user.lastName || ""}`.trim() : "") ||
-    "Alex Morgan";
+    "Professional Account";
 
   return (
     <div
@@ -93,9 +97,9 @@ export function ProfessionalShopTopBar({
           className="relative size-9 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/70 transition-colors"
         >
           <Bell className="size-4" />
-          {notificationCount > 0 && (
+          {resolvedNotificationCount > 0 && (
             <span className="absolute top-1.5 right-1.5 size-4 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
-              {notificationCount}
+              {resolvedNotificationCount}
             </span>
           )}
         </Link>

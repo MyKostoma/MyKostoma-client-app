@@ -94,6 +94,7 @@ export interface ReviewsTopBarProps {
   onSearchChange: (val: string) => void;
   filterOpen: boolean;
   activeFilterCount?: number;
+  showFilterButton?: boolean;
   onToggleFilters: () => void;
   onMenuClick?: () => void;
   className?: string;

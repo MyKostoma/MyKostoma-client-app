@@ -52,9 +52,14 @@ export function findRequestById(
 
 export function filterProfessionalRequests(
   requests: ProfessionalRequestItem[],
-  filters: ProfessionalRequestsFilterState
+  filters: ProfessionalRequestsFilterState,
+  savedIds: string[] = []
 ): ProfessionalRequestItem[] {
+  const q = (filters.searchQuery ?? "").trim().toLowerCase();
   return requests.filter((req) => {
+    if (filters.savedOnly && !savedIds.includes(req.id)) {
+      return false;
+    }
     if (filters.category !== "all" && req.categorySlug !== filters.category) {
       return false;
     }
@@ -66,6 +71,11 @@ export function filterProfessionalRequests(
     }
     if (filters.location !== "all" && req.locationType !== filters.location) {
       return false;
+    }
+    if (q) {
+      const hay =
+        `${req.title} ${req.category} ${req.shortDescription} ${req.location} ${req.code}`.toLowerCase();
+      if (!hay.includes(q)) return false;
     }
     return true;
   });

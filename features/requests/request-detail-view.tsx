@@ -126,6 +126,7 @@ export function ProfessionalRequestDetailView({
     request,
     isSaved,
     handleBackToRequests,
+    handleViewSimilarRequests,
     handleSubmitQuote,
     handleToggleSave,
     handleDownloadAttachment,
@@ -156,7 +157,7 @@ export function ProfessionalRequestDetailView({
         <ProRequestUnavailableState
           referenceId={request.code}
           onBackToRequests={handleBackToRequests}
-          onViewSimilarRequests={handleBackToRequests}
+          onViewSimilarRequests={handleViewSimilarRequests}
         />
       ) : request.availabilityState === "permission-error" ? (
         <ProRequestPermissionErrorState
@@ -194,14 +195,21 @@ export function ProfessionalRequestDetailView({
 export function RequestDetailView(props: RequestDetailViewProps) {
   const userRole = useAppSelector(selectUserRole);
   const activePerspective = useAppSelector(selectActivePerspective);
+  const storeProRequests = useAppSelector((state) => state.requests.proItems);
   const effectiveRole = userRole || activePerspective || "consumer";
 
   const requestId = props.requestId ?? "REQ-2026-0842";
-  const isProRequestId = DEFAULT_PROFESSIONAL_REQUESTS.some(
-    (r) =>
-      r.id.toLowerCase() === requestId.toLowerCase() ||
-      r.code.toLowerCase() === requestId.toLowerCase()
-  );
+  const isProRequestId =
+    storeProRequests.some(
+      (r) =>
+        r.id.toLowerCase() === requestId.toLowerCase() ||
+        r.code.toLowerCase() === requestId.toLowerCase()
+    ) ||
+    DEFAULT_PROFESSIONAL_REQUESTS.some(
+      (r) =>
+        r.id.toLowerCase() === requestId.toLowerCase() ||
+        r.code.toLowerCase() === requestId.toLowerCase()
+    );
 
   if (effectiveRole === "professional" || isProRequestId) {
     return <ProfessionalRequestDetailView {...props} />;

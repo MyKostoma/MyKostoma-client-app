@@ -4,6 +4,7 @@ import type {
   QuotationRevisionFormValues,
   QuotationTabFilter,
   ProfessionalQuotationItem,
+  ProfessionalQuotationKpiMetric,
   ProfessionalQuotationTabFilter,
   ProfessionalUpdateQuoteFormValues,
 } from "../types";
@@ -270,14 +271,29 @@ export function resolveInitialCompareQuotes(
 export function filterProfessionalQuotations(
   quotations: ProfessionalQuotationItem[],
   activeTab: ProfessionalQuotationTabFilter,
-  searchQuery: string
+  searchQuery: string,
+  filters?: QuotationFiltersState
 ): ProfessionalQuotationItem[] {
   const q = searchQuery.trim().toLowerCase();
+  const minP = filters ? parseCurrencyNumber(filters.minPrice) : 0;
+  const maxP = filters ? parseCurrencyNumber(filters.maxPrice) : 0;
 
-  return quotations.filter((item) => {
+  const filtered = quotations.filter((item) => {
     if (activeTab !== "all" && item.status !== activeTab) {
       return false;
     }
+
+    if (
+      filters?.requestTitle &&
+      filters.requestTitle !== "all" &&
+      item.serviceRequested !== filters.requestTitle
+    ) {
+      return false;
+    }
+
+    const totalNum = item.serviceFee + item.materialsCost + item.logisticsCost;
+    if (minP > 0 && totalNum < minP) return false;
+    if (maxP > 0 && totalNum > maxP) return false;
 
     if (q) {
       const haystack =
@@ -287,6 +303,198 @@ export function filterProfessionalQuotations(
 
     return true;
   });
+
+  if (filters?.sortBy === "price-asc") {
+    return [...filtered].sort(
+      (a, b) =>
+        a.serviceFee +
+        a.materialsCost +
+        a.logisticsCost -
+        (b.serviceFee + b.materialsCost + b.logisticsCost)
+    );
+  }
+  if (filters?.sortBy === "price-desc") {
+    return [...filtered].sort(
+      (a, b) =>
+        b.serviceFee +
+        b.materialsCost +
+        b.logisticsCost -
+        (a.serviceFee + a.materialsCost + a.logisticsCost)
+    );
+  }
+  return filtered;
+}
+
+export function countActiveProQuotationFilters(
+  filters: QuotationFiltersState
+): number {
+  let count = 0;
+  if (filters.sortBy !== "newest") count += 1;
+  if (filters.requestTitle !== "all") count += 1;
+  if (filters.minPrice.trim()) count += 1;
+  if (filters.maxPrice.trim()) count += 1;
+  return count;
+}
+
+export function computeProQuotationOverviewKpis(
+  quotations: ProfessionalQuotationItem[]
+): ProfessionalQuotationKpiMetric[] {
+  const activeCount = quotations.filter(
+    (q) => q.status === "pending" || q.status === "approved"
+  ).length;
+  const decided = quotations.filter(
+    (q) =>
+      q.status === "approved" ||
+      q.status === "completed" ||
+      q.status === "rejected"
+  );
+  const won = quotations.filter(
+    (q) => q.status === "approved" || q.status === "completed"
+  );
+  const approvalRate =
+    decided.length > 0 ? Math.round((won.length / decided.length) * 100) : 0;
+
+  const wonRevenue = won.reduce(
+    (sum, q) => sum + q.serviceFee + q.materialsCost + q.logisticsCost,
+    0
+  );
+  const pendingValue = quotations
+    .filter((q) => q.status === "pending")
+    .reduce(
+      (sum, q) => sum + q.serviceFee + q.materialsCost + q.logisticsCost,
+      0
+    );
+
+  const fmtCompact = (val: number) =>
+    val >= 1_000_000
+      ? `₦${(val / 1_000_000).toFixed(1)}M`
+      : val >= 1_000
+        ? `₦${Math.round(val / 1_000)}k`
+        : `₦${val.toLocaleString("en-NG")}`;
+
+  return [
+    {
+      id: "kpi-active-quotes",
+      label: "TOTAL ACTIVE QUOTES",
+      value: String(activeCount),
+    },
+    {
+      id: "kpi-approval-rate",
+      label: "APPROVAL RATE",
+      value: `${approvalRate}%`,
+    },
+    {
+      id: "kpi-total-revenue",
+      label: "TOTAL REVENUE (2026)",
+      value: fmtCompact(wonRevenue),
+    },
+    {
+      id: "kpi-pending-value",
+      label: "PENDING VALUE",
+      value: fmtCompact(pendingValue),
+    },
+  ];
+}
+
+export function computeProQuotationHistoricalKpis(
+  quotations: ProfessionalQuotationItem[]
+): ProfessionalQuotationKpiMetric[] {
+  const completed = quotations.filter((q) => q.status === "completed");
+  const avgRating =
+    completed.length > 0
+      ? (
+          completed.reduce(
+            (sum, q) => sum + (q.clientReview?.rating ?? 5),
+            0
+          ) / completed.length
+        ).toFixed(1)
+      : "5.0";
+  const revenue = quotations
+    .filter((q) => q.status === "approved" || q.status === "completed")
+    .reduce(
+      (sum, q) => sum + q.serviceFee + q.materialsCost + q.logisticsCost,
+      0
+    );
+
+  const fmtCompact = (val: number) =>
+    val >= 1_000_000
+      ? `₦${(val / 1_000_000).toFixed(1)}M`
+      : val >= 1_000
+        ? `₦${Math.round(val / 1_000)}k`
+        : `₦${val.toLocaleString("en-NG")}`;
+
+  return [
+    {
+      id: "kpi-completed-quotes",
+      label: "COMPLETED QUOTES",
+      value: String(completed.length),
+    },
+    {
+      id: "kpi-average-rating",
+      label: "AVERAGE RATING",
+      value: avgRating,
+      showStar: true,
+    },
+    {
+      id: "kpi-historical-revenue",
+      label: "TOTAL REVENUE (2026)",
+      value: fmtCompact(revenue),
+    },
+    {
+      id: "kpi-client-retention",
+      label: "CLIENT RETENTION",
+      value: "92%",
+    },
+  ];
+}
+
+export function buildReceiptFromProQuotation(
+  quotation: ProfessionalQuotationItem,
+  proName = "MyKostoma Professional"
+): ReceiptDocumentData {
+  const orderCode = quotation.orderCode || quotation.code;
+  return {
+    receiptNumber: `RCP-${quotation.code}`,
+    issuedDate:
+      quotation.completionDateLabel ||
+      quotation.hiredDateLabel ||
+      quotation.dateSubmitted,
+    statusLabel:
+      quotation.status === "completed"
+        ? "Completed • Paid"
+        : quotation.status === "approved"
+          ? "Accepted • Active Order"
+          : quotation.status,
+    title: quotation.serviceRequested || quotation.title,
+    referenceCode: quotation.referenceCode || quotation.code,
+    orderCode,
+    quoteCode: quotation.code,
+    providerName: proName,
+    providerLocation: quotation.location,
+    customerName: quotation.consumerName,
+    paymentMethod: "MyKostoma Wallet Escrow",
+    escrowStatus:
+      quotation.status === "completed" ? "Released to Wallet" : "Escrow Protected",
+    items: [
+      {
+        label: quotation.serviceFeeLabel || "Service Fee",
+        amount: formatNairaWithDecimals(quotation.serviceFee),
+      },
+      {
+        label: "Materials & Supplies",
+        amount: formatNairaWithDecimals(quotation.materialsCost),
+      },
+      {
+        label: "Logistics / Transport",
+        amount: formatNairaWithDecimals(quotation.logisticsCost),
+      },
+    ],
+    subtotal: quotation.totalAmountFormatted,
+    feeLabel: "Platform Settlement",
+    feeAmount: "₦0.00 (Included)",
+    totalAmount: quotation.totalAmountFormatted,
+    notes: quotation.completionSummary || quotation.professionalNote,
+  };
 }
 
 export function findProfessionalQuotationById(

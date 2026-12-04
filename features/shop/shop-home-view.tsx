@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronDown, MapPin, Clock, Star } from "lucide-react";
+import { MapPin, Clock, Plus, Star } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ConsumerHeroBanner } from "@/components/consumer-home/hero-banner";
 import { SectionHeader } from "@/components/consumer-home/section-header";
 import { ServiceCategoriesSection } from "@/components/consumer-home/service-categories-section";
@@ -13,9 +14,10 @@ import {
 } from "@/components/shop/professional/pro-shop-service-card";
 import { ProShopEmptyState } from "@/components/shop/professional/pro-shop-empty-state";
 import { DeleteServiceCardModal } from "@/components/modals/delete-service-card-modal";
+import { EditShopProfileModal } from "@/components/modals/edit-shop-profile-modal";
 import { DashboardTopBarSlot } from "@/providers/dashboard-top-bar-context";
 import { ProfessionalShopTopBar } from "@/components/layouts/top-bars/shop/professional-shop-top-bar";
-import { SearchInput } from "@/components/ui/form-fields";
+import { SearchInput, Select } from "@/components/ui/form-fields";
 import { FallbackImage } from "@/components/ui/fallback-image";
 import { useAppSelector } from "@/store/hooks";
 import { selectUserRole } from "@/store/slices/authSlice";
@@ -75,7 +77,7 @@ export function ProfessionalShopHomeView() {
     shopProfile,
     allServices,
     filteredServices,
-    activeServicesCount,
+    receivedReviews,
     activeTab,
     setActiveTab,
     searchQuery,
@@ -84,10 +86,15 @@ export function ProfessionalShopHomeView() {
     setStatusFilter,
     deletingService,
     setDeletingService,
+    editShopModalOpen,
+    setEditShopModalOpen,
+    handleResetFilters,
     handleEditShop,
+    handleSaveShopProfile,
     handleCreateService,
     handleOpenService,
     handleEditService,
+    handleToggleQuickPublish,
     handleConfirmDeleteService,
   } = useProShopHomeService();
 
@@ -99,7 +106,6 @@ export function ProfessionalShopHomeView() {
         <ProfessionalShopTopBar
           title="My Shop"
           subtitleBadge="SERVICE MANAGEMENT"
-          notificationCount={isShopCompletelyEmpty ? 0 : 3}
         />
       </DashboardTopBarSlot>
 
@@ -118,7 +124,7 @@ export function ProfessionalShopHomeView() {
           {activeTab === "services" && (
             <div className="space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
                   <div className="w-full sm:w-64">
                     <SearchInput
                       value={searchQuery}
@@ -128,97 +134,158 @@ export function ProfessionalShopHomeView() {
                     />
                   </div>
 
-                  <div className="relative">
-                    <select
+                  <div className="w-full sm:w-40">
+                    <Select
                       aria-label="Filter by status"
                       value={statusFilter}
-                      onChange={(e) =>
-                        setStatusFilter(e.target.value as ProShopStatusFilter)
+                      onChange={(val) =>
+                        setStatusFilter(val as ProShopStatusFilter)
                       }
-                      className="h-9 pl-3.5 pr-8 rounded-lg border border-border bg-card text-xs font-medium text-foreground appearance-none outline-none focus:border-primary cursor-pointer"
-                    >
-                      <option value="all">All Status</option>
-                      <option value="active">Active</option>
-                      <option value="inactive">Inactive</option>
-                      <option value="draft">Draft</option>
-                    </select>
-                    <ChevronDown className="size-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      options={[
+                        { label: "All Status", value: "all" },
+                        { label: "Active", value: "active" },
+                        { label: "Inactive", value: "inactive" },
+                        { label: "Draft", value: "draft" },
+                      ]}
+                      className="h-9 rounded-lg bg-card text-xs"
+                    />
                   </div>
                 </div>
 
                 <p className="text-xs text-muted-foreground">
                   Showing{" "}
                   <strong className="font-bold text-foreground">
-                    {activeServicesCount}
+                    {filteredServices.length}
                   </strong>{" "}
-                  active services
+                  of {allServices.length} services
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                {filteredServices.map((service) => (
-                  <ProShopServiceCard
-                    key={service.id}
-                    service={service}
-                    onOpen={handleOpenService}
-                    onEdit={handleEditService}
-                    onDelete={setDeletingService}
-                  />
-                ))}
+              {filteredServices.length === 0 ? (
+                <div className="rounded-2xl border border-border bg-card p-10 text-center space-y-3">
+                  <p className="text-sm font-bold text-foreground">
+                    No services match your search or status filter
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleResetFilters}
+                    className="h-9 px-4 rounded-xl text-xs font-semibold"
+                  >
+                    Clear Filters
+                  </Button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                  {filteredServices.map((service) => (
+                    <ProShopServiceCard
+                      key={service.id}
+                      service={service}
+                      onOpen={handleOpenService}
+                      onEdit={handleEditService}
+                      onTogglePublish={handleToggleQuickPublish}
+                      onDelete={setDeletingService}
+                    />
+                  ))}
 
-                <ProShopAddServiceTile onClick={handleCreateService} />
-              </div>
+                  <ProShopAddServiceTile onClick={handleCreateService} />
+                </div>
+              )}
             </div>
           )}
 
           {activeTab === "products" && (
-            <div className="rounded-2xl border border-border bg-card p-10 text-center space-y-2">
+            <div className="rounded-2xl border border-border bg-card p-10 text-center space-y-3">
               <h3 className="text-sm font-bold text-foreground">
                 No digital or physical products listed yet
               </h3>
-              <p className="text-xs text-muted-foreground">
-                Add fixed-price service packages or templates from the Services
-                tab to start accepting direct orders.
+              <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                Add fixed-price service packages or templates to start accepting
+                direct bookings and digital product orders.
               </p>
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                onClick={handleCreateService}
+                leadingIcon={<Plus className="size-3.5" />}
+                className="h-9 px-4 rounded-xl text-xs font-bold"
+              >
+                Create Service Listing
+              </Button>
             </div>
           )}
 
           {activeTab === "reviews" && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {allServices
-                .filter((s) => s.latestReview)
-                .map((s) => (
-                  <div
-                    key={s.id}
-                    className="rounded-2xl border border-border bg-card p-5 shadow-2xs space-y-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <FallbackImage
-                          src={s.latestReview?.reviewerAvatarUrl}
-                          alt={s.latestReview?.reviewerName || "Client"}
-                          variant="avatar"
-                          className="size-8 text-xs"
-                        />
-                        <div>
-                          <p className="text-xs font-bold text-foreground">
-                            {s.latestReview?.reviewerName}
-                          </p>
-                          <p className="text-[11px] text-muted-foreground">
-                            {s.title}
-                          </p>
+              {receivedReviews.length > 0
+                ? receivedReviews.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="rounded-2xl border border-border bg-card p-5 shadow-2xs space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <FallbackImage
+                            src={rev.authorAvatarUrl}
+                            alt={rev.authorName}
+                            variant="avatar"
+                            className="size-8 text-xs shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-foreground truncate">
+                              {rev.authorName}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground truncate">
+                              {rev.serviceTitle}
+                            </p>
+                          </div>
                         </div>
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-foreground shrink-0">
+                          <Star className="size-3.5 text-warning fill-warning" />
+                          <span>{rev.rating.toFixed(1)}</span>
+                        </span>
                       </div>
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-foreground">
-                        <Star className="size-3.5 text-warning fill-warning" />
-                        <span>{s.latestReview?.rating.toFixed(1)}</span>
-                      </span>
+                      <p className="text-xs text-muted-foreground leading-relaxed italic">
+                        &ldquo;{rev.comment}&rdquo;
+                      </p>
                     </div>
-                    <p className="text-xs text-muted-foreground leading-relaxed italic">
-                      &ldquo;{s.latestReview?.comment}&rdquo;
-                    </p>
-                  </div>
-                ))}
+                  ))
+                : allServices
+                    .filter((s) => s.latestReview)
+                    .map((s) => (
+                      <div
+                        key={s.id}
+                        className="rounded-2xl border border-border bg-card p-5 shadow-2xs space-y-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <FallbackImage
+                              src={s.latestReview?.reviewerAvatarUrl}
+                              alt={s.latestReview?.reviewerName || "Client"}
+                              variant="avatar"
+                              className="size-8 text-xs"
+                            />
+                            <div>
+                              <p className="text-xs font-bold text-foreground">
+                                {s.latestReview?.reviewerName}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {s.title}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-foreground">
+                            <Star className="size-3.5 text-warning fill-warning" />
+                            <span>{s.latestReview?.rating.toFixed(1)}</span>
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground leading-relaxed italic">
+                          &ldquo;{s.latestReview?.comment}&rdquo;
+                        </p>
+                      </div>
+                    ))}
             </div>
           )}
 
@@ -250,6 +317,13 @@ export function ProfessionalShopHomeView() {
         serviceTitle={deletingService?.title || ""}
         onClose={() => setDeletingService(null)}
         onConfirmDelete={handleConfirmDeleteService}
+      />
+
+      <EditShopProfileModal
+        isOpen={editShopModalOpen}
+        profile={shopProfile}
+        onClose={() => setEditShopModalOpen(false)}
+        onSaveProfile={handleSaveShopProfile}
       />
     </>
   );

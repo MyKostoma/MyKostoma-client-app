@@ -36,7 +36,102 @@ export function ProWalletRecentTransactions({
           </button>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="md:hidden divide-y divide-border/60">
+          {transactions.length === 0 ? (
+            <div className="py-10 px-4 text-center text-xs text-muted-foreground">
+              No recent transactions yet.
+            </div>
+          ) : (
+            transactions.map((tx) => {
+              const isCredit = tx.direction === "credit";
+              const isCompleted = tx.status === "completed";
+              const isPending = tx.status === "pending";
+
+              return (
+                <div
+                  key={tx.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onSelectTransaction(tx)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onSelectTransaction(tx);
+                    }
+                  }}
+                  className="p-4 space-y-2 hover:bg-secondary/35 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-foreground truncate">
+                        {tx.title}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                        {tx.subtitle}
+                      </p>
+                    </div>
+                    <p
+                      className={cn(
+                        "text-sm font-bold whitespace-nowrap shrink-0",
+                        isCredit ? "text-success" : "text-error"
+                      )}
+                    >
+                      {formatProSignedAmount(tx.direction, tx.amount, true)}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="text-muted-foreground">
+                      {tx.dateFormatted}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider",
+                          isCredit
+                            ? "bg-success-bg text-success"
+                            : "bg-error-bg text-error"
+                        )}
+                      >
+                        {tx.direction.toUpperCase()}
+                      </span>
+                      {isPending ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-warning">
+                          <Loader2 className="size-3 animate-spin shrink-0" />
+                          <span>Pending</span>
+                        </span>
+                      ) : isCompleted ? (
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 font-semibold",
+                            isCredit ? "text-success" : "text-muted-foreground"
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "size-1.5 rounded-full shrink-0",
+                              isCredit
+                                ? "bg-success"
+                                : "bg-muted-foreground/50"
+                            )}
+                          />
+                          <span>Completed</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 font-semibold text-error">
+                          <span className="size-1.5 rounded-full bg-error shrink-0" />
+                          <span>Failed</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[680px]">
             <thead>
               <tr className="border-b border-border/70 bg-secondary/35 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">

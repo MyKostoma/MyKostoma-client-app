@@ -50,6 +50,23 @@ export function ManageReelView({ reelId }: ManageReelViewProps) {
             description="Reel performance metrics, editing, and publishing controls belong to the Creator Studio on MyKostoma Professional accounts."
             onBackToFeed={handleBack}
           />
+        ) : !reel ? (
+          <div className="rounded-2xl border border-border bg-card p-10 text-center space-y-4 shadow-2xs max-w-md mx-auto">
+            <h2 className="text-base font-extrabold text-foreground">
+              Reel Not Found
+            </h2>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              This reel may have been deleted or moved. Return to My Reels to
+              manage your published content.
+            </p>
+            <button
+              type="button"
+              onClick={handleBack}
+              className="inline-flex items-center justify-center h-9 px-4 rounded-xl bg-primary text-primary-foreground text-xs font-bold cursor-pointer"
+            >
+              Back to My Reels
+            </button>
+          </div>
         ) : (
           <ManageReelWorkspace
             reel={reel}
@@ -67,7 +84,7 @@ export function ManageReelView({ reelId }: ManageReelViewProps) {
         )}
       </div>
 
-      {isProfessional && (
+      {isProfessional && reel && (
         <>
           <EditReelModal
             isOpen={editModalOpen}

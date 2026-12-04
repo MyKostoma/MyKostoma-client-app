@@ -4,11 +4,14 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { updateUser } from "@/store/slices/authSlice";
 import {
   selectCompanyVerificationRecord,
   selectCompanyVerificationStatus,
   selectVerificationRecord,
   selectVerificationStatus,
+  setCompanyVerificationRecordLocal,
+  setVerificationRecordLocal,
   submitCompanyVerificationLocal,
   submitVerificationLocal,
   useGetCompanyVerificationStatusQuery,
@@ -52,7 +55,7 @@ export function useVerificationOverviewService(
   const { data: apiRecord, isLoading } = useGetVerificationStatusQuery(
     undefined,
     {
-      refetchOnMountOrArgChange: false,
+      skip: true,
     }
   );
   const [benefitsModalOpen, setBenefitsModalOpen] = useState(false);
@@ -265,6 +268,18 @@ export function useVerificationSubmitService(
     const verifiedDate = formatVerificationDisplayDate(now);
     const expiresAt = formatVerificationExpiryDate(now);
 
+    dispatch(
+      submitVerificationLocal({
+        documentType,
+        documentNumberMasked: maskedNumber,
+        frontFileName: frontFile.name,
+        backFileName: backFile?.name,
+        verificationId,
+        verifiedDate,
+        expiresAt,
+      })
+    );
+
     try {
       await submitMutation({
         documentType,
@@ -273,24 +288,13 @@ export function useVerificationSubmitService(
         backFileName: backFile?.name,
       }).unwrap();
     } catch {
-      // Mock fallback: persist local verified credential when backend is unavailable
+      // Optimistic local state already updated
     } finally {
-      dispatch(
-        submitVerificationLocal({
-          documentType,
-          documentNumberMasked: maskedNumber,
-          frontFileName: frontFile.name,
-          backFileName: backFile?.name,
-          verificationId,
-          verifiedDate,
-          expiresAt,
-        })
-      );
       setIsSubmittingLocal(false);
     }
 
-    toast.success("Identity verified successfully!");
-    router.push(buildVerificationStatusHref("verified"));
+    toast.success("Identity documents submitted for review!");
+    router.push(buildVerificationStatusHref("pending"));
   }, [
     backFile,
     dispatch,
@@ -327,6 +331,7 @@ export function useVerificationStatusService(
   overrideStatus?: string | null
 ) {
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const reduxRecord = useAppSelector(selectVerificationRecord);
   const record = resolveVerificationRecordForStatus(reduxRecord, overrideStatus);
 
@@ -346,12 +351,29 @@ export function useVerificationStatusService(
     router.push(buildVerificationSubmitHref(record.documentType));
   }, [router, record.documentType]);
 
+  const handleSimulateApproval = useCallback(() => {
+    const now = new Date();
+    dispatch(
+      setVerificationRecordLocal({
+        ...record,
+        status: "verified",
+        verificationId: record.verificationId || generateVerificationId(),
+        verifiedDate: formatVerificationDisplayDate(now),
+        expiresAt: formatVerificationExpiryDate(now),
+      })
+    );
+    dispatch(updateUser({ verified: true }));
+    toast.success("Demo approval simulated — account is now verified!");
+    router.replace(buildVerificationStatusHref("verified"));
+  }, [dispatch, record, router]);
+
   return {
     record,
     handleViewProfile,
     handleGoToDashboard,
     handleBackToOverview,
     handleStartVerification,
+    handleSimulateApproval,
   };
 }
 
@@ -364,7 +386,7 @@ export function useCompanyVerificationOverviewService(
   const { data: apiRecord, isLoading } = useGetCompanyVerificationStatusQuery(
     undefined,
     {
-      refetchOnMountOrArgChange: false,
+      skip: true,
     }
   );
   const [benefitsModalOpen, setBenefitsModalOpen] = useState(false);
@@ -568,6 +590,17 @@ export function useCompanyVerificationSubmitService() {
     const verificationId = generateCompanyVerificationId();
     const verifiedDate = formatVerificationDisplayDate(new Date());
 
+    dispatch(
+      submitCompanyVerificationLocal({
+        companyName: companyName.trim(),
+        cacRegistrationNumber: cacNumber.trim(),
+        cacCertificateFileName: cacCertificateFile.name,
+        incorporationFileName: incorporationFile.name,
+        verificationId,
+        verifiedDate,
+      })
+    );
+
     try {
       await submitMutation({
         companyName: companyName.trim(),
@@ -576,23 +609,13 @@ export function useCompanyVerificationSubmitService() {
         incorporationFileName: incorporationFile.name,
       }).unwrap();
     } catch {
-      // Mock fallback: persist local verified business entity when backend is unavailable
+      // Optimistic local state already updated
     } finally {
-      dispatch(
-        submitCompanyVerificationLocal({
-          companyName: companyName.trim(),
-          cacRegistrationNumber: cacNumber.trim(),
-          cacCertificateFileName: cacCertificateFile.name,
-          incorporationFileName: incorporationFile.name,
-          verificationId,
-          verifiedDate,
-        })
-      );
       setIsSubmittingLocal(false);
     }
 
-    toast.success("Company entity verified successfully!");
-    router.push(buildCompanyVerificationStatusHref("verified"));
+    toast.success("Company documents submitted for compliance review!");
+    router.push(buildCompanyVerificationStatusHref("pending"));
   }, [
     cacCertificateFile,
     cacNumber,
@@ -628,6 +651,7 @@ export function useCompanyVerificationStatusService(
   overrideStatus?: string | null
 ) {
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const reduxRecord = useAppSelector(selectCompanyVerificationRecord);
   const record = resolveCompanyVerificationRecordForStatus(
     reduxRecord,
@@ -646,18 +670,18 @@ export function useCompanyVerificationStatusService(
   const handleShareVerifiedStatus = useCallback(async () => {
     const shareUrl =
       typeof window !== "undefined"
-        ? `${window.location.origin}/verification/company/status?status=verified`
-        : "/verification/company/status?status=verified";
+        ? `${window.location.origin}/profile/company`
+        : "/profile/company";
 
     try {
       if (typeof navigator !== "undefined" && navigator.clipboard) {
         await navigator.clipboard.writeText(shareUrl);
       }
       setHasCopiedShareLink(true);
-      toast.success("Verified business link copied to clipboard!");
+      toast.success("Verified company profile link copied to clipboard!");
     } catch {
       setHasCopiedShareLink(true);
-      toast.success("Verified business status ready to share!");
+      toast.success("Verified company status ready to share!");
     }
   }, []);
 
@@ -669,6 +693,23 @@ export function useCompanyVerificationStatusService(
     router.push(buildCompanyVerificationSubmitHref());
   }, [router]);
 
+  const handleSimulateApproval = useCallback(() => {
+    const now = new Date();
+    dispatch(
+      setCompanyVerificationRecordLocal({
+        ...record,
+        status: "verified",
+        verificationId: record.verificationId || generateCompanyVerificationId(),
+        verifiedDate: formatVerificationDisplayDate(now),
+        incorporationStatus: "Active Incorporation",
+        documentsCount: record.documentsCount ?? 3,
+      })
+    );
+    dispatch(updateUser({ verified: true }));
+    toast.success("Demo approval simulated — business entity is now verified!");
+    router.replace(buildCompanyVerificationStatusHref("verified"));
+  }, [dispatch, record, router]);
+
   return {
     record,
     hasCopiedShareLink,
@@ -677,5 +718,6 @@ export function useCompanyVerificationStatusService(
     handleShareVerifiedStatus,
     handleBackToOverview,
     handleStartVerification,
+    handleSimulateApproval,
   };
 }

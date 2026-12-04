@@ -33,7 +33,7 @@ export function ProfessionalRequestsTopBar({
   const displayName =
     user?.fullName ||
     (user?.firstName ? `${user.firstName} ${user.lastName || ""}`.trim() : "") ||
-    "Alex Rivera";
+    "Professional Account";
 
   return (
     <div

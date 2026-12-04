@@ -245,6 +245,16 @@ export function DisputesTable({
                       Archive
                     </button>
                   )}
+                  {item.status === "archived" && (
+                    <button
+                      type="button"
+                      onClick={() => onRestoreDispute(item.id)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      <RotateCcw className="size-3.5" />
+                      <span>Restore</span>
+                    </button>
+                  )}
                   <Link
                     href={`/disputes/${item.id}`}
                     className="text-xs font-bold text-primary hover:underline"

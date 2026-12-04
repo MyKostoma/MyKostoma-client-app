@@ -722,12 +722,14 @@ export function useWalletTransactionDetailService(transactionId: string) {
 
 export function useProWalletOverviewService() {
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const storeSummary = useAppSelector(selectProWalletSummary);
   const storeTransactions = useAppSelector(selectProWalletTransactions);
   const storeBankAccounts = useAppSelector(selectProBankAccounts);
+  const [escrowPolicyOpen, setEscrowPolicyOpen] = useState(false);
 
   const { data: apiOverview } = useGetProWalletOverviewQuery(undefined, {
-    skip: false,
+    skip: true,
   });
 
   const summary = apiOverview?.summary ?? storeSummary;
@@ -784,19 +786,29 @@ export function useProWalletOverviewService() {
   }, [router, primaryBankAccount]);
 
   const handleLearnMoreEscrow = useCallback(() => {
-    toast.info(
-      "MyKostoma Secure Escrow holds client project payments until deliverables are confirmed."
-    );
+    setEscrowPolicyOpen(true);
   }, []);
 
   const handleHelpCenter = useCallback(() => {
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: "mykostoma-support",
+        participantHandle: "@mykostoma_support",
+        participantName: "MyKostoma Support",
+        participantRole: "Escrow & Customer Care",
+        participantVerified: true,
+        contextTag: "Pro Wallet & Payout Support",
+      })
+    );
     router.push("/messages");
-  }, [router]);
+  }, [dispatch, router]);
 
   return {
     summary,
     recentTransactions,
     primaryBankAccount,
+    escrowPolicyOpen,
+    setEscrowPolicyOpen,
     handlePayoutSettings,
     handleWithdrawFunds,
     handleViewAllTransactions,
@@ -811,14 +823,18 @@ export function useProWalletTransactionsService() {
   const router = useRouter();
   const summary = useAppSelector(selectProWalletSummary);
   const storeTransactions = useAppSelector(selectProWalletTransactions);
-  const [filters, setFilters] = useState<ProTransactionFiltersState>(
-    DEFAULT_PRO_WALLET_FILTERS
-  );
+  const [filters, setFilters] = useState<ProTransactionFiltersState>({
+    ...DEFAULT_PRO_WALLET_FILTERS,
+    minAmount: "",
+    maxAmount: "",
+    paymentMethod: "all",
+  });
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const pageSize = 5;
 
   const { data: apiTransactions } = useGetProWalletTransactionsQuery(filters, {
-    skip: false,
+    skip: true,
   });
 
   const allTransactions = useMemo(
@@ -831,6 +847,14 @@ export function useProWalletTransactionsService() {
     () => filterProWalletTransactions(allTransactions, filters),
     [allTransactions, filters]
   );
+
+  const activeExtraFiltersCount = useMemo(() => {
+    let count = 0;
+    if (filters.minAmount?.trim()) count += 1;
+    if (filters.maxAmount?.trim()) count += 1;
+    if (filters.paymentMethod && filters.paymentMethod !== "all") count += 1;
+    return count;
+  }, [filters.maxAmount, filters.minAmount, filters.paymentMethod]);
 
   const totalItems = filteredTransactions.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
@@ -864,15 +888,39 @@ export function useProWalletTransactionsService() {
     setCurrentPage(1);
   }, []);
 
-  const handleMoreFilters = useCallback(() => {
+  const handleMinAmountChange = useCallback((minAmount: string) => {
+    setFilters((prev) => ({
+      ...prev,
+      minAmount: minAmount.replace(/[^0-9.]/g, ""),
+    }));
+    setCurrentPage(1);
+  }, []);
+
+  const handleMaxAmountChange = useCallback((maxAmount: string) => {
+    setFilters((prev) => ({
+      ...prev,
+      maxAmount: maxAmount.replace(/[^0-9.]/g, ""),
+    }));
+    setCurrentPage(1);
+  }, []);
+
+  const handlePaymentMethodChange = useCallback((paymentMethod: string) => {
+    setFilters((prev) => ({ ...prev, paymentMethod }));
+    setCurrentPage(1);
+  }, []);
+
+  const handleResetFilters = useCallback(() => {
     setFilters({
-      searchQuery: "",
-      month: "all",
-      type: "all",
-      status: "all",
+      ...DEFAULT_PRO_WALLET_FILTERS,
+      minAmount: "",
+      maxAmount: "",
+      paymentMethod: "all",
     });
     setCurrentPage(1);
-    toast.info("Showing all transaction records across periods.");
+  }, []);
+
+  const handleMoreFilters = useCallback(() => {
+    setMoreFiltersOpen((prev) => !prev);
   }, []);
 
   const handleExportCsv = useCallback(() => {
@@ -894,6 +942,8 @@ export function useProWalletTransactionsService() {
   return {
     summary,
     filters,
+    moreFiltersOpen,
+    activeExtraFiltersCount,
     paginatedTransactions,
     monthOptions: PRO_WALLET_MONTH_OPTIONS,
     typeOptions: PRO_WALLET_TYPE_OPTIONS,
@@ -908,6 +958,10 @@ export function useProWalletTransactionsService() {
     handleMonthChange,
     handleTypeChange,
     handleStatusChange,
+    handleMinAmountChange,
+    handleMaxAmountChange,
+    handlePaymentMethodChange,
+    handleResetFilters,
     handleMoreFilters,
     handleExportCsv,
     handleSelectTransaction,
@@ -919,15 +973,17 @@ export function useProWalletTransactionDetailService(transactionId: string) {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const storeTransactions = useAppSelector(selectProWalletTransactions);
-  const { data: apiTransaction } =
-    useGetProWalletTransactionByIdQuery(transactionId);
+  const { data: apiTransaction } = useGetProWalletTransactionByIdQuery(
+    transactionId,
+    { skip: true }
+  );
 
   const [copiedReference, setCopiedReference] = useState(false);
   const [receiptData, setReceiptData] = useState<ReceiptDocumentData | null>(
     null
   );
 
-  const transaction = useMemo<ProWalletTransactionItem>(() => {
+  const transaction = useMemo<ProWalletTransactionItem | null>(() => {
     return (
       apiTransaction ??
       findProWalletTransactionById(storeTransactions, transactionId) ??
@@ -935,28 +991,26 @@ export function useProWalletTransactionDetailService(transactionId: string) {
         DEFAULT_PRO_WALLET_TRANSACTIONS,
         transactionId
       ) ??
-      findProWalletTransactionById(
-        DEFAULT_PRO_WALLET_TRANSACTIONS,
-        "TXN-987654321"
-      ) ??
-      DEFAULT_PRO_WALLET_TRANSACTIONS[0]
+      null
     );
   }, [apiTransaction, storeTransactions, transactionId]);
 
   const handleCopyReference = useCallback(() => {
+    if (!transaction) return;
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(transaction.referenceId).catch(() => {});
     }
     setCopiedReference(true);
     toast.success(`Copied ${transaction.referenceId}`);
     window.setTimeout(() => setCopiedReference(false), 2000);
-  }, [transaction.referenceId]);
+  }, [transaction]);
 
   const handleBackToHistory = useCallback(() => {
     router.push(buildWalletTransactionsHref());
   }, [router]);
 
   const handleDownloadReceipt = useCallback(() => {
+    if (!transaction) return;
     setReceiptData(buildReceiptFromProWalletTransaction(transaction));
   }, [transaction]);
 
@@ -965,14 +1019,15 @@ export function useProWalletTransactionDetailService(transactionId: string) {
   }, []);
 
   const handleOpenRelatedProject = useCallback(() => {
-    if (transaction.relatedOrderId) {
+    if (transaction?.relatedOrderId) {
       router.push(`/orders/${encodeURIComponent(transaction.relatedOrderId)}`);
       return;
     }
     router.push("/orders");
-  }, [router, transaction.relatedOrderId]);
+  }, [router, transaction?.relatedOrderId]);
 
   const handleMessageClient = useCallback(() => {
+    if (!transaction) return;
     dispatch(
       openOrCreateConversationLocal({
         participantName: transaction.clientName || "Client",
@@ -983,7 +1038,7 @@ export function useProWalletTransactionDetailService(transactionId: string) {
       })
     );
     router.push("/messages");
-  }, [dispatch, router, transaction.clientName, transaction.id, transaction.relatedOrderId]);
+  }, [dispatch, router, transaction]);
 
   const handleContactSupport = useCallback(() => {
     dispatch(
@@ -993,15 +1048,21 @@ export function useProWalletTransactionDetailService(transactionId: string) {
         participantName: "MyKostoma Support",
         participantRole: "Escrow & Customer Care",
         participantVerified: true,
-        contextTag: `Tx #${transaction.id}`,
+        contextTag: transaction ? `Tx #${transaction.id}` : "Wallet Support",
       })
     );
     router.push("/messages");
-  }, [dispatch, router, transaction.id]);
+  }, [dispatch, router, transaction]);
 
   const handleReportIssue = useCallback(() => {
-    toast.info(`Issue report opened for transaction #${transaction.id}.`);
-  }, [transaction.id]);
+    if (!transaction) {
+      router.push("/disputes?raise=true");
+      return;
+    }
+    router.push(
+      `/disputes?raise=true&ref=${encodeURIComponent(transaction.referenceId)}`
+    );
+  }, [router, transaction]);
 
   return {
     transaction,
@@ -1095,17 +1156,33 @@ export function useProPayoutSettingsService() {
     [router]
   );
 
+  const handleRequestDeleteBankAccount = useCallback(
+    (account: ProBankAccount) => {
+      if (bankAccounts.length <= 1) {
+        toast.error("You must keep at least one active payout account.");
+        return;
+      }
+      setDeletingAccount(account);
+    },
+    [bankAccounts.length]
+  );
+
   const handleConfirmDeleteBankAccount = useCallback(async () => {
     if (!deletingAccount) return;
+    if (bankAccounts.length <= 1) {
+      toast.error("You must keep at least one active payout account.");
+      setDeletingAccount(null);
+      return;
+    }
+    dispatch(deleteProBankAccountLocal(deletingAccount.id));
     try {
       await deleteBankMutation(deletingAccount.id).unwrap();
     } catch {
-      // Local fallback
+      // Optimistic local state already updated
     }
-    dispatch(deleteProBankAccountLocal(deletingAccount.id));
     toast.success(`${deletingAccount.bankName} removed from payout accounts.`);
     setDeletingAccount(null);
-  }, [deletingAccount, deleteBankMutation, dispatch]);
+  }, [bankAccounts.length, deletingAccount, deleteBankMutation, dispatch]);
 
   const handleSetPrimaryBankAccount = useCallback(
     (accountId: string) => {
@@ -1116,18 +1193,29 @@ export function useProPayoutSettingsService() {
   );
 
   const handleConfigure2FA = useCallback(() => {
-    router.push("/settings");
+    router.push("/settings/password#two-factor");
   }, [router]);
 
   const handleContactSupport = useCallback(() => {
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: "mykostoma-support",
+        participantHandle: "@mykostoma_support",
+        participantName: "MyKostoma Support",
+        participantRole: "Escrow & Customer Care",
+        participantVerified: true,
+        contextTag: "Payout Settings & Verification",
+      })
+    );
     router.push("/messages");
-  }, [router]);
+  }, [dispatch, router]);
 
   return {
     settings,
     bankAccounts,
     deletingAccount,
     setDeletingAccount,
+    handleRequestDeleteBankAccount,
     handleSelectSchedule,
     handleTogglePayoutAlerts,
     handleToggleRequire2FA,
@@ -1479,6 +1567,9 @@ export function useProWithdrawStatusService(
   const bankAccounts = useAppSelector(selectProBankAccounts);
 
   const [processingStage, setProcessingStage] = useState<1 | 2 | 3>(2);
+  const [receiptData, setReceiptData] = useState<ReceiptDocumentData | null>(
+    null
+  );
 
   const effectiveSession = useMemo(() => {
     if (initialStatus) {
@@ -1546,10 +1637,11 @@ export function useProWithdrawStatusService(
       minute: "2-digit",
       hour12: false,
     });
-    exportProTransactionsToCsv([
-      {
+    const refId = `#REF-${effectiveSession.transactionId.slice(-5)}`;
+    setReceiptData(
+      buildReceiptFromProWalletTransaction({
         id: effectiveSession.transactionId,
-        referenceId: `#REF-${effectiveSession.transactionId.slice(-5)}`,
+        referenceId: refId,
         dateFormatted,
         dateTimeFormatted: `${dateFormatted}, ${timePart}`,
         dateISO: now.toISOString().slice(0, 10),
@@ -1562,10 +1654,13 @@ export function useProWithdrawStatusService(
         amount: effectiveSession.netAmount,
         status: effectiveSession.status === "failed" ? "failed" : "completed",
         paymentMethod: "Nigerian Bank Transfer",
-      },
-    ]);
-    toast.success("Withdrawal receipt downloaded.");
+      })
+    );
   }, [effectiveSession]);
+
+  const handleCloseReceipt = useCallback(() => {
+    setReceiptData(null);
+  }, []);
 
   const handleTryAgain = useCallback(() => {
     router.push(buildProWithdrawHref());
@@ -1576,12 +1671,24 @@ export function useProWithdrawStatusService(
   }, [router]);
 
   const handleContactSupport = useCallback(() => {
+    dispatch(
+      openOrCreateConversationLocal({
+        participantId: "mykostoma-support",
+        participantHandle: "@mykostoma_support",
+        participantName: "MyKostoma Support",
+        participantRole: "Escrow & Customer Care",
+        participantVerified: true,
+        contextTag: `Withdrawal #${effectiveSession.transactionId}`,
+      })
+    );
     router.push("/messages");
-  }, [router]);
+  }, [dispatch, effectiveSession.transactionId, router]);
 
   return {
     session: effectiveSession,
     processingStage,
+    receiptData,
+    handleCloseReceipt,
     handleBackToWallet,
     handleViewTransactionDetails,
     handleDownloadReceipt,

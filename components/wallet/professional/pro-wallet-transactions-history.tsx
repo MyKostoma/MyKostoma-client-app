@@ -2,7 +2,7 @@
 
 import { Download, Filter, MoreVertical, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SearchInput, Select } from "@/components/ui/form-fields";
+import { Input, SearchInput, Select } from "@/components/ui/form-fields";
 import { WalletPaginationBar } from "@/components/wallet/wallet-pagination-bar";
 import { cn } from "@/lib/utils";
 import {
@@ -15,6 +15,8 @@ export function ProWalletTransactionsHistory({
   summary,
   transactions,
   filters,
+  moreFiltersOpen = false,
+  activeExtraFiltersCount = 0,
   monthOptions,
   typeOptions,
   statusOptions,
@@ -27,6 +29,10 @@ export function ProWalletTransactionsHistory({
   onMonthChange,
   onTypeChange,
   onStatusChange,
+  onMinAmountChange,
+  onMaxAmountChange,
+  onPaymentMethodChange,
+  onResetFilters,
   onMoreFilters,
   onExportCsv,
   onSelectTransaction,
@@ -119,16 +125,173 @@ export function ProWalletTransactionsHistory({
             size="sm"
             onClick={onMoreFilters}
             leadingIcon={<Filter className="size-3.5" />}
-            className="h-10 px-3.5 rounded-lg text-xs font-bold shrink-0"
+            className={cn(
+              "h-10 px-3.5 rounded-lg text-xs font-bold shrink-0",
+              (moreFiltersOpen || activeExtraFiltersCount > 0) &&
+                "border-primary/40 bg-primary/5 text-primary"
+            )}
           >
-            More Filters
+            <span>More Filters</span>
+            {activeExtraFiltersCount > 0 ? (
+              <span className="ml-1.5 inline-flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+                {activeExtraFiltersCount}
+              </span>
+            ) : null}
           </Button>
         </div>
       </div>
 
+      {moreFiltersOpen ? (
+        <div className="rounded-2xl border border-border bg-card p-3 sm:p-4 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+          <div className="space-y-1">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Min Amount (₦)
+            </label>
+            <Input
+              type="number"
+              min="0"
+              placeholder="e.g. 5000"
+              value={filters.minAmount ?? ""}
+              onChange={(e) => onMinAmountChange?.(e.target.value)}
+              className="h-10 text-xs"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Max Amount (₦)
+            </label>
+            <Input
+              type="number"
+              min="0"
+              placeholder="e.g. 500000"
+              value={filters.maxAmount ?? ""}
+              onChange={(e) => onMaxAmountChange?.(e.target.value)}
+              className="h-10 text-xs"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Payment Method
+            </label>
+            <Select
+              value={filters.paymentMethod ?? "all"}
+              onChange={(val) => onPaymentMethodChange?.(val)}
+              options={[
+                { label: "All Methods", value: "all" },
+                { label: "Bank Transfer", value: "Bank Transfer" },
+                { label: "Wallet Escrow", value: "Wallet Escrow" },
+                { label: "Card", value: "Card" },
+              ]}
+              className="h-10 text-xs"
+            />
+          </div>
+
+          <div className="flex justify-end sm:justify-start lg:justify-end">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onResetFilters?.()}
+              className="h-10 px-3 text-xs font-semibold text-muted-foreground hover:text-foreground"
+            >
+              Reset Filters
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       {/* Full History Table */}
       <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-2xs">
-        <div className="overflow-x-auto">
+        <div className="md:hidden divide-y divide-border/60">
+          {transactions.length === 0 ? (
+            <div className="py-12 px-4 text-center text-xs text-muted-foreground">
+              No transactions match your current filter criteria.
+            </div>
+          ) : (
+            transactions.map((tx) => {
+              const isCredit = tx.direction === "credit";
+
+              return (
+                <div
+                  key={tx.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onSelectTransaction(tx)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onSelectTransaction(tx);
+                    }
+                  }}
+                  className="p-4 space-y-2.5 hover:bg-secondary/35 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-foreground truncate">
+                        {tx.title}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                        {tx.historySubtitle || tx.subtitle}
+                      </p>
+                    </div>
+                    <p
+                      className={cn(
+                        "text-sm font-bold whitespace-nowrap shrink-0",
+                        isCredit ? "text-success" : "text-error"
+                      )}
+                    >
+                      {formatProSignedAmount(tx.direction, tx.amount, false)}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                    <span className="font-mono">{tx.id}</span>
+                    <span>{tx.dateFormatted}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider",
+                          isCredit
+                            ? "bg-success-bg text-success"
+                            : "bg-error-bg text-error"
+                        )}
+                      >
+                        {tx.direction.toUpperCase()}
+                      </span>
+                      <span
+                        className={cn(
+                          "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold",
+                          tx.status === "completed" &&
+                            "bg-success-bg text-success",
+                          tx.status === "pending" &&
+                            "bg-warning-bg text-warning",
+                          tx.status === "failed" && "bg-error-bg text-error"
+                        )}
+                      >
+                        {tx.status === "completed"
+                          ? "Completed"
+                          : tx.status === "pending"
+                            ? "Pending"
+                            : "Failed"}
+                      </span>
+                    </div>
+
+                    <span className="text-[11px] font-semibold text-primary">
+                      View Details
+                    </span>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[780px]">
             <thead>
               <tr className="border-b border-border/70 bg-secondary/35 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">

@@ -6,17 +6,19 @@ import { Button } from "@/components/ui/button";
 export interface ProShopPublishSuccessProps {
   onGoToMyShop: () => void;
   onViewService: () => void;
+  onCopyLink?: () => void;
 }
 
 export function ProShopPublishSuccess({
   onGoToMyShop,
   onViewService,
+  onCopyLink,
 }: ProShopPublishSuccessProps) {
   return (
     <div className="py-10 sm:py-16 flex items-center justify-center">
       <div className="w-full max-w-xl rounded-2xl border border-border bg-card p-8 sm:p-12 shadow-2xs flex flex-col items-center text-center space-y-6">
         <div className="size-16 rounded-full bg-success-bg flex items-center justify-center">
-          <div className="size-10 rounded-full bg-success text-white flex items-center justify-center">
+          <div className="size-10 rounded-full bg-success text-success-foreground flex items-center justify-center">
             <Check className="size-5 stroke-[2.5]" />
           </div>
         </div>
@@ -51,10 +53,16 @@ export function ProShopPublishSuccess({
           </Button>
         </div>
 
-        <div className="pt-2 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
-          <Share2 className="size-3" />
-          <span>SHARE LINK COMING SOON</span>
-        </div>
+        {onCopyLink && (
+          <button
+            type="button"
+            onClick={onCopyLink}
+            className="pt-2 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-primary hover:underline cursor-pointer"
+          >
+            <Share2 className="size-3.5" />
+            <span>Copy Service Share Link</span>
+          </button>
+        )}
       </div>
     </div>
   );

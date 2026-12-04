@@ -19,6 +19,7 @@ export function VerificationStatusView({
     handleGoToDashboard,
     handleBackToOverview,
     handleStartVerification,
+    handleSimulateApproval,
   } = useVerificationStatusService(statusParam);
 
   return (
@@ -39,6 +40,7 @@ export function VerificationStatusView({
         onGoToDashboard={handleGoToDashboard}
         onBackToOverview={handleBackToOverview}
         onStartVerification={handleStartVerification}
+        onSimulateApproval={handleSimulateApproval}
       />
     </>
   );

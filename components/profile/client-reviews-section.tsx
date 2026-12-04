@@ -306,6 +306,7 @@ export function ClientReviewsSection({
             reviewCount={reviewCount}
             breakdown={breakdown}
             isOwner={isOwner}
+            repliedCount={reviews.filter((r) => Boolean(r.professionalResponse)).length}
           />
         </div>
 

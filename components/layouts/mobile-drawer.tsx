@@ -1,6 +1,6 @@
 "use client";
 
-import * as React from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -19,7 +19,11 @@ import {
   selectCurrentUser,
   logout,
 } from "@/store/slices/authSlice";
-import { selectActivePerspective } from "@/store/slices/uiSlice";
+import {
+  selectActivePerspective,
+  selectUnreadMessagesCount,
+  selectUnreadNotificationsCount,
+} from "@/store/slices/uiSlice";
 import { clearAuthCookies } from "@/lib/cookies";
 import { baseApi } from "@/store/api/baseApi";
 import {
@@ -49,7 +53,7 @@ export interface MobileDrawerProps {
   user?: User | null;
   onLogout?: () => void | Promise<void>;
   className?: string;
-  children?: React.ReactNode;
+  children?: ReactNode;
   logoHref?: string;
 }
 
@@ -74,7 +78,10 @@ export function MobileDrawer({
   const storeUserRole = useAppSelector(selectUserRole);
   const activePerspective = useAppSelector(selectActivePerspective);
   const storeUser = useAppSelector(selectCurrentUser);
+  const unreadMessagesCount = useAppSelector(selectUnreadMessagesCount);
+  const unreadNotificationsCount = useAppSelector(selectUnreadNotificationsCount);
   const user = userProp !== undefined ? userProp : storeUser;
+  const isVerified = user?.verified !== false;
 
   const effectiveVariant =
     variant || storeUserRole || activePerspective || "consumer";
@@ -87,7 +94,12 @@ export function MobileDrawer({
     : isProfessional
     ? DEFAULT_PROFESSIONAL_NAV_ITEMS
     : DEFAULT_CONSUMER_NAV_ITEMS;
-  const items = itemsProp || defaultItems;
+  const rawItems = itemsProp || defaultItems;
+  const items = rawItems.map((item) =>
+    item.id === "messages" && unreadMessagesCount > 0 && item.badge === undefined
+      ? { ...item, badge: unreadMessagesCount }
+      : item
+  );
 
   const displayName =
     user?.fullName ||
@@ -124,8 +136,8 @@ export function MobileDrawer({
   };
 
   // Close on route change
-  const prevPathnameRef = React.useRef(pathname);
-  React.useEffect(() => {
+  const prevPathnameRef = useRef(pathname);
+  useEffect(() => {
     if (prevPathnameRef.current !== pathname) {
       prevPathnameRef.current = pathname;
       onClose();
@@ -133,7 +145,7 @@ export function MobileDrawer({
   }, [pathname, onClose]);
 
   // Handle escape key
-  React.useEffect(() => {
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isOpen) {
         onClose();
@@ -144,7 +156,7 @@ export function MobileDrawer({
   }, [isOpen, onClose]);
 
   // Lock body scroll when open
-  React.useEffect(() => {
+  useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = "hidden";
     } else {
@@ -235,24 +247,34 @@ export function MobileDrawer({
           {/* Profile Card / Header Widget based on variant */}
           <div className="p-3 shrink-0">
             {isVendor ? (
-              <div className="flex items-center gap-3 p-3 rounded-2xl bg-gradient-to-r from-[#D81B60] to-[#E91E63] text-white shadow-md">
-                <div className="h-10 w-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                  <Briefcase className="h-5 w-5 text-white" />
+              <Link
+                href="/profile/company"
+                onClick={onClose}
+                className="flex items-center gap-3 p-3 rounded-2xl bg-primary text-primary-foreground shadow-md hover:opacity-95 transition-opacity"
+              >
+                <div className="h-10 w-10 rounded-xl bg-primary-foreground/20 flex items-center justify-center shrink-0">
+                  <Briefcase className="h-5 w-5 text-primary-foreground" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1">
-                    <p className="text-sm font-bold text-white truncate leading-tight">
+                    <p className="text-sm font-bold text-primary-foreground truncate leading-tight">
                       {displayName}
                     </p>
-                    <BadgeCheck className="h-3.5 w-3.5 text-blue-200 fill-blue-500 shrink-0" />
+                    {isVerified && (
+                      <BadgeCheck className="h-3.5 w-3.5 text-primary-foreground shrink-0" />
+                    )}
                   </div>
-                  <p className="text-xs text-white/85 font-medium mt-0.5 truncate">
+                  <p className="text-xs text-primary-foreground/85 font-medium mt-0.5 truncate">
                     {roleSubtitle}
                   </p>
                 </div>
-              </div>
+              </Link>
             ) : isProfessional ? (
-              <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-secondary/40 border border-border/50">
+              <Link
+                href="/profile"
+                onClick={onClose}
+                className="flex items-center gap-3 p-2.5 rounded-2xl bg-secondary/40 border border-border/50 hover:bg-secondary/70 transition-colors"
+              >
                 <div className="relative shrink-0">
                   {avatarUrl ? (
                     <img
@@ -270,9 +292,11 @@ export function MobileDrawer({
                         .toUpperCase() || "MW"}
                     </div>
                   )}
-                  <span className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full bg-card flex items-center justify-center">
-                    <BadgeCheck className="h-3.5 w-3.5 text-blue-500 fill-blue-500" />
-                  </span>
+                  {isVerified && (
+                    <span className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full bg-card flex items-center justify-center">
+                      <BadgeCheck className="h-3.5 w-3.5 text-info" />
+                    </span>
+                  )}
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-foreground truncate leading-tight">
@@ -282,9 +306,13 @@ export function MobileDrawer({
                     {roleSubtitle}
                   </p>
                 </div>
-              </div>
+              </Link>
             ) : (
-              <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-secondary/40 border border-border/50">
+              <Link
+                href="/profile"
+                onClick={onClose}
+                className="flex items-center gap-3 p-2.5 rounded-2xl bg-secondary/40 border border-border/50 hover:bg-secondary/70 transition-colors"
+              >
                 <div className="relative shrink-0">
                   {avatarUrl ? (
                     <img
@@ -311,7 +339,7 @@ export function MobileDrawer({
                     {roleSubtitle}
                   </p>
                 </div>
-              </div>
+              </Link>
             )}
           </div>
 
@@ -357,7 +385,7 @@ export function MobileDrawer({
                             "inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[10px] font-bold leading-3.5 shrink-0 transition-colors",
                             item.badgeVariant === "secondary"
                               ? "bg-secondary text-secondary-foreground"
-                              : "bg-primary text-white"
+                              : "bg-primary text-primary-foreground"
                           )}
                         >
                           {item.badge}
@@ -385,27 +413,36 @@ export function MobileDrawer({
             )}
           >
             <Bell className="h-5 w-5 shrink-0" />
-            <span className="truncate">Notifications</span>
+            <span className="truncate flex-1">Notifications</span>
+            {unreadNotificationsCount > 0 && (
+              <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[10px] font-bold leading-3.5 shrink-0 bg-primary text-primary-foreground">
+                {unreadNotificationsCount}
+              </span>
+            )}
           </Link>
 
-          {/* Profile (Consumer or Vendor Admin Profile) */}
-          {(isVendor || !isProfessional) && (
-            <Link
-              href="/profile"
-              onClick={onClose}
-              className={cn(
-                "w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer",
-                isItemActive("/profile") || isItemActive("/admin/profile")
+          {/* Profile */}
+          <Link
+            href={isVendor ? "/profile/company" : "/profile"}
+            onClick={onClose}
+            className={cn(
+              "w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer",
+              isVendor
+                ? pathname.startsWith("/profile/company")
                   ? "bg-primary/10 text-primary font-semibold"
                   : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
-              )}
-            >
-              <UserIcon className="h-5 w-5 shrink-0" />
-              <span className="truncate">
-                {isVendor ? "Admin Profile" : "Profile"}
-              </span>
-            </Link>
-          )}
+                : pathname === "/profile" ||
+                  pathname === "/profile/edit" ||
+                  pathname === "/profile/photo"
+                ? "bg-primary/10 text-primary font-semibold"
+                : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
+            )}
+          >
+            <UserIcon className="h-5 w-5 shrink-0" />
+            <span className="truncate">
+              {isVendor ? "Company Profile" : "Profile"}
+            </span>
+          </Link>
 
           {/* Settings */}
           <Link

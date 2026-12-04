@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { Lock, Plus, Star, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Lock, Plus, Star, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FallbackImage } from "@/components/ui/fallback-image";
 import { FormField, Input, Select, Textarea } from "@/components/ui/form-fields";
@@ -32,17 +32,24 @@ export function PortfolioProjectModal({
   onDeleteProject,
 }: PortfolioProjectModalProps) {
   const [title, setTitle] = useState("");
-  const [filterCategory, setFilterCategory] = useState("Residential");
+  const [filterCategory, setFilterCategory] = useState(
+    categories.find((c) => c !== "All Projects") ?? "Featured"
+  );
   const [description, setDescription] = useState("");
   const [tagsRaw, setTagsRaw] = useState("3D MODELING, SOURCING");
   const [imageUrl, setImageUrl] = useState(DEFAULT_PROJECT_IMAGE);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
+    setConfirmingDelete(false);
     if (mode === "create") {
       setTitle("");
-      setFilterCategory("Residential");
+      setFilterCategory(
+        categories.find((c) => c !== "All Projects") ?? "Featured"
+      );
       setDescription("");
       setTagsRaw("3D MODELING, SOURCING");
       setImageUrl(DEFAULT_PROJECT_IMAGE);
@@ -53,7 +60,28 @@ export function PortfolioProjectModal({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, mode, onClose]);
+  }, [isOpen, mode, categories, onClose]);
+
+  const handleImageFileChange = (file?: File | null) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setError("Please select a valid image file (PNG, JPG, WEBP).");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Project cover image must be 5MB or smaller.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      if (result) {
+        setImageUrl(result);
+        setError(undefined);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   if (!isOpen) return null;
 
@@ -145,21 +173,47 @@ export function PortfolioProjectModal({
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-border/70">
+              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-border/70">
                 {isOwner && onDeleteProject && (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => {
-                      onDeleteProject(project.id);
-                      onClose();
-                    }}
-                    leadingIcon={<Trash2 className="size-3.5" />}
-                    className="h-9 px-4 rounded-lg text-xs font-semibold mr-auto"
-                  >
-                    Remove Project
-                  </Button>
+                  confirmingDelete ? (
+                    <div className="flex items-center gap-2 mr-auto">
+                      <span className="text-xs font-semibold text-destructive">
+                        Remove this project?
+                      </span>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => {
+                          onDeleteProject(project.id);
+                          onClose();
+                        }}
+                        className="h-8 px-3 rounded-lg text-xs font-semibold"
+                      >
+                        Confirm
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setConfirmingDelete(false)}
+                        className="h-8 px-3 rounded-lg text-xs font-semibold"
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => setConfirmingDelete(true)}
+                      leadingIcon={<Trash2 className="size-3.5" />}
+                      className="h-9 px-4 rounded-lg text-xs font-semibold mr-auto"
+                    >
+                      Remove Project
+                    </Button>
+                  )
                 )}
 
                 <Button
@@ -257,14 +311,51 @@ export function PortfolioProjectModal({
               />
             </FormField>
 
-            <FormField id="portfolio-image" label="Cover Image URL">
-              <Input
-                id="portfolio-image"
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="https://images.unsplash.com/..."
-              />
-            </FormField>
+            <div className="space-y-2.5">
+              <FormField id="portfolio-image" label="Project Cover Photo">
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-3">
+                    <div className="size-16 rounded-xl border border-border bg-secondary overflow-hidden shrink-0">
+                      <FallbackImage
+                        src={imageUrl}
+                        alt="Project cover preview"
+                        fallbackType="portfolio"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          handleImageFileChange(e.target.files?.[0]);
+                          e.target.value = "";
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => fileInputRef.current?.click()}
+                        leadingIcon={<Upload className="size-3.5" />}
+                        className="h-9 rounded-lg text-xs font-semibold"
+                      >
+                        Upload Image
+                      </Button>
+                    </div>
+                  </div>
+
+                  <Input
+                    id="portfolio-image"
+                    value={imageUrl}
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    placeholder="Or paste an image URL..."
+                  />
+                </div>
+              </FormField>
+            </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">
               <Button
@@ -461,15 +552,25 @@ export function RequestContactUpdateModal({
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if ((!email.trim() && !phone.trim()) || !reason.trim()) {
+    const cleanEmail = email.trim();
+    const cleanPhone = phone.trim();
+    if ((!cleanEmail && !cleanPhone) || !reason.trim()) {
       setError(
         "Please provide a new phone number or email along with your reason."
       );
       return;
     }
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (cleanPhone && cleanPhone.replace(/\D/g, "").length < 7) {
+      setError("Please enter a valid phone number.");
+      return;
+    }
     onSubmitRequest({
-      email: email.trim() || undefined,
-      phone: phone.trim() || undefined,
+      email: cleanEmail || undefined,
+      phone: cleanPhone || undefined,
       reason: reason.trim(),
     });
     onClose();

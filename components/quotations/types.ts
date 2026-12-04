@@ -121,6 +121,7 @@ export interface ProfessionalQuotationItem {
   title: string;
   description: string;
   status: ProfessionalQuotationStatus;
+  cancelledByPro?: boolean;
   dateSubmitted: string;
   createdAtLabel: string;
   validUntilLabel: string;
@@ -143,6 +144,7 @@ export interface ProfessionalQuotationItem {
   professionalNote: string;
   consumerFeedback?: string;
   orderCode?: string;
+  requestId?: string;
   hiredDateLabel?: string;
   referenceCode?: string;
   rejectedDateLabel?: string;

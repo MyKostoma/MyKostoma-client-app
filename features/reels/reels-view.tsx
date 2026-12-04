@@ -381,6 +381,10 @@ export function ReelsView() {
                         isFollowing={combinedFollowedIds.includes(
                           reel.creatorId.toLowerCase()
                         )}
+                        isOwnReel={
+                          isProfessional &&
+                          reel.creatorId.toLowerCase() === "alex-rivera"
+                        }
                         isPlaying={playingReelId === reel.id}
                         isMuted={isMuted}
                         isReported={reportedReelIds.includes(reel.id)}
@@ -443,6 +447,7 @@ export function ReelsView() {
         activeIndex={0}
         likedReelIds={likedReelIds}
         followedCreatorIds={combinedFollowedIds}
+        ownCreatorIds={isProfessional ? ["alex-rivera"] : []}
         onClose={() => setPreviewManagedReel(null)}
         onChangeIndex={() => {}}
         onToggleLike={handleToggleLike}

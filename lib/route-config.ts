@@ -259,6 +259,11 @@ export const dashboardRoutes: DashboardRouteConfig[] = [
     title: "Disputes",
     roles: ["consumer", "professional"],
   },
+  {
+    path: "/reviews*",
+    title: "Reviews",
+    roles: ["consumer", "professional"],
+  },
 ];
 
 /**

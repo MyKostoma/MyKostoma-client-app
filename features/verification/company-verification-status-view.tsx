@@ -21,6 +21,7 @@ export function CompanyVerificationStatusView({
     handleShareVerifiedStatus,
     handleBackToOverview,
     handleStartVerification,
+    handleSimulateApproval,
   } = useCompanyVerificationStatusService(statusParam);
 
   return (
@@ -44,6 +45,7 @@ export function CompanyVerificationStatusView({
         onShareVerifiedStatus={handleShareVerifiedStatus}
         onBackToOverview={handleBackToOverview}
         onStartVerification={handleStartVerification}
+        onSimulateApproval={handleSimulateApproval}
       />
     </>
   );
